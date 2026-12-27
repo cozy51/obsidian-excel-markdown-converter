@@ -34,7 +34,10 @@ export function toMarkdown(model: WorkbookModel, title: string, source: Metadata
 
 	for (const sheet of model.sheets) {
 		const selected = !opts.sheets || opts.sheets.includes(sheet.name);
-		if (!selected) continue;
+		if (!selected) {
+			issues.push({ level: "critical", message: `シート「${sheet.name}」は選択していないため、Markdownにも補助メタデータにも含まれません。` });
+			continue;
+		}
 		if (sheet.state !== "visible" && !opts.includeHiddenSheets) {
 			metas.push({ model: sheet, emitted: false, blocks: [] });
 			issues.push({ level: opts.saveMeta ? "info" : "critical", message: `非表示シート「${sheet.name}」は本文に出力していません${opts.saveMeta ? "（補助メタデータに保存し、Excelへ戻すときに復元します）" : ""}。` });
@@ -47,6 +50,8 @@ export function toMarkdown(model: WorkbookModel, title: string, source: Metadata
 		metas.push({ model: sheet, emitted: true, blocks });
 	}
 	if (!bodies.length) throw new Error("変換できるシートがありません。");
+
+	if (opts.saveMeta && !opts.addProperties) issues.push({ level: "critical", message: "変換元の情報をプロパティに追加しないため、Excelへ戻すときに補助メタデータを見つけられず、数式・書式などを復元できません。" });
 
 	const front = opts.addProperties ? ["---", `excel-source: ${JSON.stringify(`${source.name}.${source.ext}`)}`, ...(opts.saveMeta ? [`excel-meta: "[[${META_TOKEN}]]"`] : []), "---", ""] : [];
 	const head = `# ${escapeInline(title)}`;

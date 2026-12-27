@@ -121,6 +121,8 @@ export async function markdownToExcel(text: string, baseName: string, metaText: 
 	}
 	const r = toWorkbook(doc, baseName, meta, images, opts);
 	issues.push(...r.issues);
+	const skipped = opts.tables === null ? [] : doc.tables.filter((t) => !opts.tables!.includes(t.index));
+	if (skipped.length) issues.push({ level: "critical", message: `選択していない表 ${skipped.length} 件と、その見出しの本文は、Excelに含まれません: ${[...new Set(skipped.map((t) => t.heading || "見出しなし"))].join("、")}` });
 	if (summarize(doc).hasFrontmatter) issues.push({ level: "critical", message: "ノートのプロパティはExcelに出力されません。" });
 	const bytes = await writeExcel(r.model, issues);
 	// 書き出したファイルを読み直し、意図した内容になっているか確認する
@@ -139,9 +141,10 @@ export async function readRows(bytes: Uint8Array, ext: string, baseName: string,
 	const start = filled.findIndex((m) => m.size > 1);
 	const head = filled[Math.max(0, start)];
 	if (!head) return { header: [], rows: [] };
-	const cols = [...head.keys()].sort((a, b) => a - b);
+	// 見出しが空欄でもデータのある列は残し、列名は画面側で補う
+	const cols = [...new Set(filled.slice(Math.max(0, start)).flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
 	return {
-		header: cols.map((c) => head.get(c)!.text.replace(/\s+/g, " ").trim()),
+		header: cols.map((c) => (head.get(c)?.text ?? "").replace(/\s+/g, " ").trim()),
 		rows: filled.slice(Math.max(0, start) + 1).map((m) => cols.map((c) => {
 			const x = m.get(c);
 			return x ? { t: x.t, v: x.v, text: x.text } : { t: "z", v: null, text: "" };

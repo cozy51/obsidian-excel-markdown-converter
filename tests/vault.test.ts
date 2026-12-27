@@ -242,6 +242,28 @@ describe("元ファイルの保護", () => {
 		expect(paths()).not.toContain("a.xlsx");
 	});
 
+	it("一部のシート・表だけを変換したとき、または復元情報を参照できないときは、元ファイルを残す", async () => {
+		const book = await simpleBook();
+		const partial = mergeSettings(null);
+		partial.excelToMd.sheets = ["部品一覧"];
+		const src = await put("a.xlsx", book);
+		const r = await conv.run({ source: src, settings: partial, original: "delete", deleteConfirmed: true }, ui);
+		expect(r.issues.some((i) => i.level === "critical" && i.message.includes("改訂履歴"))).toBe(true);
+		expect(paths()).toContain("a.xlsx");
+
+		const unlinked = mergeSettings(null);
+		unlinked.excelToMd.addProperties = false;
+		await conv.run({ source: src, settings: unlinked, original: "delete", deleteConfirmed: true }, ui);
+		expect(paths()).toContain("a.xlsx");
+
+		const md = await put("n.md", "## A\n\n|x|\n|-|\n|1|\n\n## B\n\n|y|\n|-|\n|2|\n");
+		const one = mergeSettings(null);
+		one.mdToExcel.tables = [0];
+		const m = await conv.run({ source: md, settings: one, original: "delete", deleteConfirmed: true }, ui);
+		expect(m.issues.some((i) => i.level === "critical" && i.message.includes("B"))).toBe(true);
+		expect(paths()).toContain("n.md");
+	});
+
 	it.each(["m.md", "a.md", "png", "json", "trash", "backup"])("途中で失敗したら、すべて元に戻す（%s）", async (where) => {
 		const src = await put("a.xlsx", await richBook());
 		await put("0.md", "[[a.xlsx]]");
@@ -318,6 +340,12 @@ describe("行をノートに変換", () => {
 		expect(paths()).toContain("部品/ボルト_2.md");
 		expect(text("部品/一覧.base")).toBe(baseText("部品", ["品番", "名称", "備考: 注"], [0, 1, 2], "一覧"));
 		expect((await rowsToNotes(app as unknown as ObsidianApp, table, { ...o, createBase: false }, new AbortController().signal, () => {})).created).toBe(0);
+	});
+	it("見出しが空欄の列も、データがあれば残す", async () => {
+		const csv = new TextEncoder().encode("Name,,Price\nWidget,Secret,5\n");
+		const t = await core.readRows(csv, "csv", "x", (await core.inspectExcel(csv, "csv", "x")).sheets[0].name);
+		expect(propertyNames(t.header)).toEqual(["Name", "列2", "Price"]);
+		expect(t.rows[0].map((c) => c.text)).toEqual(["Widget", "Secret", "5"]);
 	});
 	it("列名の空欄と重複を区別する", () => expect(propertyNames(["a", "", "A"])).toEqual(["a", "列2", "A_2"]));
 });
