@@ -1,0 +1,10 @@
+{
+	"id": "excel-markdown-converter",
+	"name": "Excel Markdown Converter",
+	"version": "1.0.0",
+	"minAppVersion": "1.5.7",
+	"description": "ExcelとMarkdownを双方向に変換します。複数シート・数式・書式・画像を保持し、すべての処理を端末内で行います。",
+	"author": "cozy51",
+	"authorUrl": "https://github.com/cozy51",
+	"isDesktopOnly": true
+}
