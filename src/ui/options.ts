@@ -11,7 +11,7 @@ type Save = () => void;
 export function excelToMdOptions(el: HTMLElement, s: PluginSettings, save: Save, full: boolean): void {
 	const o = s.excelToMd;
 	const flag = (key: { [K in keyof typeof o]-?: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
-	choice(el, "出力ファイルの分け方", full ? "分割すると、シート名を付けたファイルをシートの数だけ作成します。" : "", LAYOUT_LABELS, o.layout, (v) => ((o.layout = v), save()));
+	choice(el, "出力ファイルの分け方", full ? "分割すると、並び順の番号とシート名を付けたファイル（例: ブック名_01_シート名.md）を、シートの数だけ作成します。" : "", LAYOUT_LABELS, o.layout, (v) => ((o.layout = v), save()));
 	choice(el, "変換方式", full ? "情報保持を優先すると、数式と色をPower Tablesで使える形式で表に含めます。読みやすさを優先すると、数式や色は補助メタデータだけに保存します。" : "", MODE_LABELS, o.mode, (v) => ((o.mode = v), save()));
 	flag("lightenLarge", "大きいブックを自動で軽くする", "表のセルが合計5,000を超えるときは、上の2つの設定にかかわらず、表に色と数式を含めず、末尾に続く入力待ちのひな形の行を省きます。それでも5,000を超えるときは、シートごとに分割します。省いた情報は補助メタデータに保存します。無効にすると、ノートを開いたときにObsidianが動かなくなることがあります。");
 	flag("extractImages", "画像を抽出する", "シート内の画像を元の形式のまま保存し、表の後に表示します。");

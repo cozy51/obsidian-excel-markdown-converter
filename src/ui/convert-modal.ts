@@ -114,7 +114,7 @@ export class ConvertModal extends Modal {
 			const large = lightPlan(chosen, o.lightenLarge).split;
 			const split = isExcel(this.source) && (o.layout === "split" || large);
 			const exists = !split && findExisting(this.app, path);
-			text = split ? `変換先: ${path.replace(/\.md$/, "")}_シート名.md${large ? "（表が大きいため、シートごとに分割します）" : ""}` : `変換先: ${path}${exists ? "（同名のファイルがあります）" : ""}`;
+			text = split ? `変換先: ${path.replace(/\.md$/, "")}_01_シート名.md${large ? "（表が大きいため、シートごとに分割します）" : ""}` : `変換先: ${path}${exists ? "（同名のファイルがあります）" : ""}`;
 		} catch (e) {
 			text = e instanceof Error ? e.message : String(e);
 			ok = false;

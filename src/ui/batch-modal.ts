@@ -53,7 +53,7 @@ export class BatchModal extends Modal {
 				const split = this.kind === "excel" && this.settings.excelToMd.layout === "split";
 				const taken = !split && (findExisting(this.app, path) || seen.has(path.toLowerCase()));
 				seen.add(path.toLowerCase());
-				this.items[i].detail = split ? `変換先: ${path.replace(/\.md$/, "")}_シート名.md` : `変換先: ${path}${taken ? "（同名あり）" : ""}`;
+				this.items[i].detail = split ? `変換先: ${path.replace(/\.md$/, "")}_01_シート名.md` : `変換先: ${path}${taken ? "（同名あり）" : ""}`;
 			} catch (e) {
 				this.items[i].detail = e instanceof Error ? e.message : String(e);
 			}

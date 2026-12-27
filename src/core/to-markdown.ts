@@ -10,6 +10,8 @@ import { hash } from "./values";
 export interface MarkdownFile {
 	/** ファイル名に付けるシート名（1ファイルにまとめる場合は null） */
 	sheet: string | null;
+	/** 元のブックでの並び順の番号（01から）。シートが100枚以上なら桁を増やす */
+	number: string;
 	text: string;
 }
 
@@ -57,8 +59,8 @@ export function toMarkdown(model: WorkbookModel, title: string, source: Metadata
 	const head = `# ${escapeInline(title)}`;
 	const files: MarkdownFile[] =
 		opts.layout === "single"
-			? [{ sheet: null, text: [...front, head, ...bodies.flatMap((b) => ["", ...b.lines])].join("\n") + "\n" }]
-			: bodies.map((b) => ({ sheet: b.sheet.name, text: [...front, head, "", ...b.lines].join("\n") + "\n" }));
+			? [{ sheet: null, number: "", text: [...front, head, ...bodies.flatMap((b) => ["", ...b.lines])].join("\n") + "\n" }]
+			: bodies.map((b) => ({ sheet: b.sheet.name, number: String(model.sheets.indexOf(b.sheet) + 1).padStart(Math.max(2, String(model.sheets.length).length), "0"), text: [...front, head, "", ...b.lines].join("\n") + "\n" }));
 
 	const meta: Metadata = {
 		created: now,
