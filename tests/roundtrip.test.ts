@@ -1,3 +1,6 @@
+import { inspectExcel } from "../src/core/engine";
+import { lightPlan } from "../src/core/types";
+import { unzipSync, zipSync } from "fflate";
 import { readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
@@ -268,4 +271,79 @@ describe("Markdownを編集してからの復元", () => {
 			expect(b.out.issues.some((i) => i.level === "critical" && i.message.includes("補助メタデータ"))).toBe(true);
 		}
 	});
+});
+
+describe("実際の帳票に多い構成", () => {
+	/** 入力済み5行の下に、連番と判定式だけのひな形が200行続くシート */
+	async function template(): Promise<Uint8Array> {
+		const wb = new ExcelJS.Workbook();
+		const s = wb.addWorksheet("台帳");
+		s.addRow(["No.", "品番", ...Array.from({ length: 30 }, (_, i) => `判定${i + 1}`)]);
+		for (let r = 2; r <= 206; r++) {
+			s.getCell(r, 1).value = r - 1;
+			if (r <= 6) s.getCell(r, 2).value = `P${r}`;
+			for (let c = 3; c <= 32; c++) s.getCell(r, c).value = { formula: `IF(B${r}="",0,1)`, result: r <= 6 ? 1 : 0 };
+		}
+		s.getCell("AH1").value = { formula: "COUNTIF(B2:B206,\"P*\")", result: 5 };
+		return new Uint8Array(await wb.xlsx.writeBuffer());
+	}
+
+	it("大きいブックでは入力待ちのひな形の行を本文から省き、Excelへ戻すと復元する", async () => {
+		const o = await toMd(await template());
+		expect(o.files).toHaveLength(1);
+		expect(o.files[0].text).toContain("P6");
+		expect(o.files[0].text.split("\n").filter((l) => l.startsWith("|")).length).toBeLessThan(10);
+		expect(o.issues.some((i) => i.message.includes("ひな形"))).toBe(true);
+		expect(o.fidelity.filter((x) => x.kept < x.total)).toEqual([]);
+		const { model } = await back(o);
+		expect(cell(model, "台帳", "A206")?.v).toBe(205);
+		expect(cell(model, "台帳", "C206")?.f).toBe('IF(B206="",0,1)');
+		expect(cell(model, "台帳", "AH1")?.f).toBe('COUNTIF(B2:B206,"P*")');
+	});
+
+	it("行ごとに結果が変わる計算の行は省かない", async () => {
+		const wb = new ExcelJS.Workbook();
+		const s = wb.addWorksheet("計算");
+		for (let r = 1; r <= 300; r++) for (let c = 1; c <= 20; c++) s.getCell(r, c).value = c === 1 ? r : { formula: `A${r}*${c}`, result: r * c };
+		const o = await toMd(new Uint8Array(await wb.xlsx.writeBuffer()));
+		expect(o.files[0].text.split("\n").filter((l) => l.startsWith("|")).length).toBe(301);
+	});
+
+	it("拡張子が.tmpの画像も、内容から形式を判定して元の位置に戻す", async () => {
+		const zip = unzipSync(await richBook());
+		const out: Record<string, Uint8Array> = {};
+		for (const [k, v] of Object.entries(zip)) {
+			if (/\.rels$/.test(k)) out[k] = new TextEncoder().encode(new TextDecoder().decode(v).replace(/\.png"/g, '.tmp"'));
+			else out[k.replace(/(xl\/media\/.*)\.png$/, "$1.tmp")] = v;
+		}
+		const types = new TextDecoder().decode(out["[Content_Types].xml"]);
+		out["[Content_Types].xml"] = new TextEncoder().encode(types.replace(/Extension="png"/, 'Extension="tmp"'));
+		const o = await toMd(zipSync(out));
+		expect(o.images.map((i) => i.ext)).toEqual(["png", "png"]);
+		expect(o.fidelity.filter((x) => x.kept < x.total)).toEqual([]);
+	});
+
+	it("セルの先頭と末尾の全角スペースを残す", async () => {
+		const wb = new ExcelJS.Workbook();
+		wb.addWorksheet("A").addRows([["a", "b"], ["値　", "　字下げ"]]);
+		const { model } = await back(await toMd(new Uint8Array(await wb.xlsx.writeBuffer())));
+		expect(cell(model, "A", "A2")?.v).toBe("値　");
+		expect(cell(model, "A", "B2")?.v).toBe("　字下げ");
+	});
+});
+
+it("確認画面で予告する分割と、実際の分割が一致する", async () => {
+	const wb = new ExcelJS.Workbook();
+	for (const n of ["A", "B"]) {
+		const s = wb.addWorksheet(n);
+		for (let r = 1; r <= 100; r++) {
+			s.getCell(r, 1).value = `x${r}`;
+			s.getCell(r, 26).value = `z${r}`;
+		}
+	}
+	const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
+	const { sheets } = await inspectExcel(bytes, "xlsx", "a");
+	expect(lightPlan(sheets, true)).toEqual({ light: true, split: true });
+	expect((await toMd(bytes)).files).toHaveLength(2);
+	expect(lightPlan(sheets.slice(0, 1), true).split).toBe(false);
 });

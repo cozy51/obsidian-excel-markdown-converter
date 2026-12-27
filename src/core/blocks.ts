@@ -24,9 +24,32 @@ export function mergedSlaves(sheet: SheetModel, maxRow: number, maxCol: number):
 	return set;
 }
 
+/** これより短い並びは、ひな形とみなさない */
+const MIN_TEMPLATE_ROWS = 20;
+
+/**
+ * 表の末尾に続く「入力待ちのひな形」の先頭行を返す。なければ null。
+ * 連番以外の入力値がなく、数式があれば結果も上の行と同じ行だけを対象とし、利用者が入力した値や、行ごとに変わる計算結果は省かない。
+ */
+export function templateStart(sheet: SheetModel): number | null {
+	const rows = [...sheet.rows].filter(([, cells]) => [...cells.values()].some((x) => x.v !== null || x.f)).sort((a, b) => a[0] - b[0]);
+	let start = rows.length;
+	for (let i = rows.length - 1; i > 0; i--) {
+		const above = rows[i - 1][1];
+		const same = [...rows[i][1]].every(([c, x]) => {
+			if (x.f) return !!above.get(c)?.f && above.get(c)!.text === x.text;
+			return x.v === null || x.v === "" || (x.t === "n" && above.get(c)?.v === Number(x.v) - 1);
+		});
+		if (!same || rows[i][0] !== rows[i - 1][0] + 1) break;
+		start = i;
+	}
+	return rows.length - start >= MIN_TEMPLATE_ROWS ? rows[start][0] : null;
+}
+
 /** シートを、空白行で区切られた表と、単独セルの見出し・注記に分ける。 */
 export function computeBlocks(sheet: SheetModel, opts: ExcelToMdOptions): Block[] {
-	const hiddenRow = (r: number): boolean => !opts.includeHiddenCells && !!sheet.rowDims.get(r)?.hidden;
+	const template = (opts.omitTemplateRows && templateStart(sheet)) || Infinity;
+	const hiddenRow = (r: number): boolean => r >= template || (!opts.includeHiddenCells && !!sheet.rowDims.get(r)?.hidden);
 	const hiddenCol = (c: number): boolean => !opts.includeHiddenCells && !!sheet.colDims.get(c)?.hidden;
 	const valued = new Map<number, number[]>();
 	let maxRow = 0;

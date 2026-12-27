@@ -285,7 +285,8 @@ export function parseInline(src: string): InlineResult {
 			i++;
 		}
 	};
-	walk(src.trim(), {});
+	// 全角スペースはセルの内容なので残す
+	walk(src.replace(/^[ \t]+|[ \t]+$/g, ""), {});
 	while (chars.length && /^[ \t]$/.test(chars[chars.length - 1].ch)) chars.pop();
 	while (chars.length && /^[ \t]$/.test(chars[0].ch)) chars.shift();
 
@@ -323,7 +324,7 @@ export interface PtbCell {
  * `<span class="ptb" data-f="=…" style="…">値</span>` を読み取る。
  */
 export function parsePtb(raw: string): PtbCell {
-	const src = raw.trim();
+	const src = raw.replace(/^[ \t]+|[ \t]+$/g, "");
 	const m = /^<span class="ptb[^"]*"((?:\s+[a-z-]+="[^"]*")*)\s*>([\s\S]*)<\/span>$/.exec(src);
 	if (!m) return { bg: null, fg: null, formula: null, fmt: null, inner: src };
 	const attr = (n: string): string | null => new RegExp(`(?:^|\\s)${n}="([^"]*)"`).exec(m[1])?.[1] ?? null;

@@ -129,6 +129,9 @@ export interface SheetSummary {
 	cols: number;
 	images: number;
 	formulas: number;
+	/** 本文の表に出力するセル数と、大きいブックとして軽くした場合のセル数 */
+	cells: number;
+	lightCells: number;
 }
 
 export interface ExcelToMdOptions {
@@ -138,6 +141,8 @@ export interface ExcelToMdOptions {
 	mode: "preserve" | "readable";
 	/** 表のセルが多いブックは、シートごとに分割し、色と数式のタグを省いて軽くする */
 	lightenLarge: boolean;
+	/** 表の末尾に続く、入力待ちのひな形の行を本文に出力しない（大きいブックを軽くするときに内部で使う） */
+	omitTemplateRows?: boolean;
 	includeHiddenSheets: boolean;
 	includeHiddenCells: boolean;
 	removeBlank: boolean;
@@ -170,6 +175,13 @@ export interface MdToExcelOptions {
 
 /** 1つのノートに入れる表のセル数の目安。これを超えるとObsidianでの表示や編集が重くなりやすい */
 export const LARGE_CELLS = 5000;
+
+/** 変換と確認画面の両方で使う、軽量化と分割の判定 */
+export function lightPlan(sheets: { cells: number; lightCells: number }[], enabled: boolean): { light: boolean; split: boolean } {
+	const sum = (k: "cells" | "lightCells"): number => sheets.reduce((n, s) => n + s[k], 0);
+	const light = enabled && sum("cells") > LARGE_CELLS;
+	return { light, split: light && sheets.length > 1 && sum("lightCells") > LARGE_CELLS };
+}
 
 export const DEFAULT_E2M: ExcelToMdOptions = {
 	sheets: null,
