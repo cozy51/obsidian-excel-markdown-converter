@@ -1,0 +1,107 @@
+/* 配色はObsidianの変数だけを使い、ライト・ダーク・各テーマに追従させる */
+.excel-md-modal {
+	--dialog-width: 640px;
+	line-break: strict;
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+.excel-md-modal .setting-item-name,
+.excel-md-modal .setting-item-description,
+.excel-md-settings .setting-item-description {
+	word-break: auto-phrase;
+}
+
+.excel-md-modal button {
+	white-space: nowrap;
+}
+
+.excel-md-modal .setting-item-control select {
+	max-width: 320px;
+}
+
+.excel-md-list,
+.excel-md-scroll {
+	max-height: 220px;
+	overflow-y: auto;
+	margin-block-end: var(--size-4-3);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+.excel-md-scroll {
+	padding-block: var(--size-4-2);
+}
+
+.excel-md-item {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	padding: var(--size-4-1) var(--size-4-2);
+}
+
+.excel-md-item:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.excel-md-item input[type="checkbox"] {
+	flex-shrink: 0;
+	margin-block-start: var(--size-2-2);
+}
+
+.excel-md-item-text {
+	min-width: 0;
+}
+
+.excel-md-issues li {
+	margin-block-end: var(--size-2-2);
+}
+
+.excel-md-critical {
+	color: var(--text-error);
+}
+
+.excel-md-warn {
+	color: var(--text-warning);
+}
+
+.excel-md-info {
+	color: var(--text-muted);
+}
+
+.excel-md-progress {
+	width: 100%;
+}
+
+.excel-md-buttons {
+	border-top: none;
+}
+
+.excel-md-buttons .setting-item-control {
+	flex-wrap: wrap;
+}
+
+.excel-md-report {
+	padding-block: var(--size-4-2);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.excel-md-output {
+	display: block;
+}
+
+.excel-md-fidelity {
+	margin-block-start: var(--size-4-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.excel-md-fidelity th,
+.excel-md-fidelity td {
+	padding: var(--size-2-1) var(--size-4-3) var(--size-2-1) 0;
+	text-align: start;
+}
+
+.excel-md-notice-button {
+	display: block;
+	margin-block-start: var(--size-4-2);
+}
