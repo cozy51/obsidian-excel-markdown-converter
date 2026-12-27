@@ -2,10 +2,12 @@
 import { parseMarkdown, summarize, type MdSummary } from "./md-parse";
 import { parseMetadata, serializeMetadata } from "./metadata";
 import { readExcel } from "./read-excel";
+import { computeBlocks, templateStart } from "./blocks";
 import { imageToken } from "./tokens";
 import { type MarkdownFile, toMarkdown } from "./to-markdown";
 import { type ImageBytes, toWorkbook } from "./to-workbook";
-import type { ConversionStats, ExcelToMdOptions, FidelityItem, ImageData, Issue, MdToExcelOptions, SheetSummary, WorkbookModel } from "./types";
+import { DEFAULT_E2M, LARGE_CELLS, lightPlan } from "./types";
+import type { ConversionStats, ExcelToMdOptions, FidelityItem, ImageData, Issue, MdToExcelOptions, SheetModel, SheetSummary, WorkbookModel } from "./types";
 import { compareWorkbooks } from "./verify";
 import { writeExcel } from "./write-excel";
 
@@ -33,7 +35,7 @@ export interface MdToExcelOutput {
 	metaApplied: boolean;
 }
 
-function summary(model: WorkbookModel): SheetSummary[] {
+function summary(model: WorkbookModel, opts: ExcelToMdOptions): SheetSummary[] {
 	return model.sheets.map((s) => {
 		let rows = 0;
 		let formulas = 0;
@@ -48,25 +50,27 @@ function summary(model: WorkbookModel): SheetSummary[] {
 			}
 			if (any) rows++;
 		}
-		return { name: s.name, hidden: s.state !== "visible", rows, cols: cols.size, images: s.images.length, formulas };
+		return { name: s.name, hidden: s.state !== "visible", rows, cols: cols.size, images: s.images.length, formulas, ...tableCells(s, opts) };
 	});
 }
 
-export async function inspectExcel(bytes: Uint8Array, ext: string, baseName: string): Promise<ExcelInspection> {
+export async function inspectExcel(bytes: Uint8Array, ext: string, baseName: string, opts: ExcelToMdOptions = DEFAULT_E2M): Promise<ExcelInspection> {
 	const { model, issues } = await readExcel(bytes, ext, baseName);
 	for (const s of model.sheets) {
 		if (s.charts.length) issues.push({ level: "critical", message: `シート「${s.name}」のグラフ ${s.charts.length} 件は、参照情報のみの記録になります。` });
 		if (s.shapes.length) issues.push({ level: "critical", message: `シート「${s.name}」の図形 ${s.shapes.length} 件は、文字のみの記録になります。` });
 	}
-	return { sheets: summary(model), issues };
+	return { sheets: summary(model, opts), issues };
 }
 
 export async function excelToMarkdown(bytes: Uint8Array, ext: string, baseName: string, opts: ExcelToMdOptions, now: string): Promise<ExcelToMdOutput> {
 	const { model, issues } = await readExcel(bytes, ext, baseName, opts.dateStyle);
 	const source = { name: baseName, ext, size: bytes.length };
+	opts = lighten(model, opts, issues);
 	const r = toMarkdown(model, baseName, source, opts, now);
 	issues.push(...r.issues);
 	if (!opts.keepFormulas && r.stats.formulas) issues.push({ level: "critical", message: `数式 ${r.stats.formulas} 件は、設定により計算結果の値のみを出力しました。` });
+	if (r.files.length > 1) issues.push({ level: "critical", message: "シートごとに分割したため、1つのExcelファイルにまとめて戻すことはできません（シートごとのExcelには戻せますが、ほかのシートを参照する数式は値になります）。" });
 	const meta = opts.saveMeta ? serializeMetadata(r.meta) : null;
 	if (!meta) issues.push({ level: "critical", message: "補助メタデータを保存しないため、書式・数式・配置などのExcel固有の情報は失われます。" });
 
@@ -85,6 +89,30 @@ export async function excelToMarkdown(bytes: Uint8Array, ext: string, baseName: 
 	const lost = fidelity.filter((x) => VALUE_LABELS.has(x.label) && x.kept < x.total);
 	if (meta) for (const x of lost) issues.push({ level: "critical", message: `検証: ${x.label} ${x.total - x.kept} 件が元のExcelと一致しません（例: ${x.samples[0]}）` });
 	return { files: r.files, meta, images, stats: r.stats, issues, fidelity, headings: r.headings };
+}
+
+function tableCells(sheet: SheetModel, opts: ExcelToMdOptions): { cells: number; lightCells: number } {
+	const count = (omitTemplateRows: boolean): number => computeBlocks(sheet, { ...opts, omitTemplateRows }).reduce((n, b) => n + (b.kind === "table" ? b.rows.length * b.cols.length : 0), 0);
+	return { cells: count(false), lightCells: count(true) };
+}
+
+/** 表が大きすぎてObsidianで開けないノートになるのを防ぐ。 */
+function lighten(model: WorkbookModel, opts: ExcelToMdOptions, issues: Issue[]): ExcelToMdOptions {
+	const sheets = model.sheets.filter((s) => (!opts.sheets || opts.sheets.includes(s.name)) && (s.state === "visible" || opts.includeHiddenSheets));
+	const show = (n: number): string => n.toLocaleString("en-US");
+	const sizes = sheets.map((s) => ({ name: s.name, ...tableCells(s, opts) }));
+	const before = sizes.reduce((n, s) => n + s.cells, 0);
+	const { light, split } = lightPlan(sizes, opts.lightenLarge);
+	if (light) {
+		opts = { ...opts, mode: "readable", omitTemplateRows: true, layout: split ? "split" : opts.layout };
+		const kept = opts.saveMeta ? "色と数式は補助メタデータに保存しています。" : "";
+		issues.push({ level: "info", message: `表が大きいため（合計 ${show(before)} セル）、${split ? "シートごとにファイルを分割し、" : ""}色と数式のタグを省いて軽くしました。${kept}` });
+		const omitted = sheets.filter((s) => templateStart(s) !== null);
+		if (omitted.length) issues.push({ level: opts.saveMeta ? "info" : "critical", message: `入力待ちのひな形の行（連番や、上の行と同じ結果の数式だけの行）を本文から省きました${opts.saveMeta ? "。補助メタデータに保存し、Excelへ戻すときに復元します" : ""}: ${omitted.map((s) => `${s.name}（${templateStart(s)}行目以降）`).join("、")}` });
+	}
+	const big = sizes.map((s) => ({ name: s.name, cells: light ? s.lightCells : s.cells })).filter((s) => s.cells > LARGE_CELLS);
+	if (big.length) issues.push({ level: "warn", message: `表が大きいため、開くと重くなる可能性があります: ${big.map((s) => `${s.name}（${show(s.cells)} セル）`).join("、")}` });
+	return opts;
 }
 
 const VALUE_LABELS = new Set(["値", "文字列", "数値", "日付・時刻", "論理値", "エラー値", "数式の計算結果", "シート名・並び順"]);

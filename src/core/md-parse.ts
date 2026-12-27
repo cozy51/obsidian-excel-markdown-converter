@@ -61,7 +61,7 @@ export function splitRow(line: string): string[] {
 	cells.push(cur);
 	if (cells[0].trim() === "") cells.shift();
 	if (cells.length > 1 && cells[cells.length - 1].trim() === "") cells.pop();
-	return cells.map((c) => c.trim());
+	return cells.map((c) => c.replace(/^[ \t]+|[ \t]+$/g, ""));
 }
 
 /**

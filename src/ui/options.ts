@@ -10,9 +10,10 @@ type Save = () => void;
 /** ExcelからMarkdownへの変換設定。設定画面と変換画面で共用する（変換画面では主要な項目だけを表示）。 */
 export function excelToMdOptions(el: HTMLElement, s: PluginSettings, save: Save, full: boolean): void {
 	const o = s.excelToMd;
-	const flag = (key: { [K in keyof typeof o]: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
+	const flag = (key: { [K in keyof typeof o]-?: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
 	choice(el, "出力ファイルの分け方", full ? "分割すると、シート名を付けたファイルをシートの数だけ作成します。" : "", LAYOUT_LABELS, o.layout, (v) => ((o.layout = v), save()));
 	choice(el, "変換方式", full ? "情報保持を優先すると、数式と色をPower Tablesで使える形式で表に含めます。読みやすさを優先すると、数式や色は補助メタデータだけに保存します。" : "", MODE_LABELS, o.mode, (v) => ((o.mode = v), save()));
+	flag("lightenLarge", "大きいブックを自動で軽くする", "表のセルが合計5,000を超えるときは、上の2つの設定にかかわらず、表に色と数式を含めず、末尾に続く入力待ちのひな形の行を省きます。それでも5,000を超えるときは、シートごとに分割します。省いた情報は補助メタデータに保存します。無効にすると、ノートを開いたときにObsidianが動かなくなることがあります。");
 	flag("extractImages", "画像を抽出する", "シート内の画像を元の形式のまま保存し、表の後に表示します。");
 	flag("saveMeta", "補助メタデータを保存する", "書式・数式・列幅・結合などをJSONファイルに保存し、Excelへ戻すときに復元します。無効にすると、これらの情報は失われます。");
 	if (!full) return;
@@ -32,7 +33,7 @@ export function excelToMdOptions(el: HTMLElement, s: PluginSettings, save: Save,
 
 export function mdToExcelOptions(el: HTMLElement, s: PluginSettings, save: Save, full: boolean): void {
 	const o = s.mdToExcel;
-	const flag = (key: { [K in keyof typeof o]: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
+	const flag = (key: { [K in keyof typeof o]-?: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
 	choice(el, "シートの分け方", full ? "見出しごとに作成すると、見出しをシート名に使います。" : "", SHEET_MODE_LABELS, o.sheetMode, (v) => ((o.sheetMode = v), save()));
 	flag("includeText", "表以外の説明文を出力する", "段落・箇条書き・小見出しなどを、表と同じシートに出力します。");
 	flag("restoreFormats", "数式・書式を復元する", "補助メタデータがある場合に、数式・書式・結合・列幅などを元の状態へ戻します。");

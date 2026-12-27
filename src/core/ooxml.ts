@@ -73,7 +73,7 @@ export function inspectPackage(bytes: Uint8Array): PackageInfo {
 		const data = files[path];
 		if (!data) return null;
 		const ext = (path.split(".").pop() ?? "png").toLowerCase();
-		info.images.push({ ext: ext === "jpg" ? "jpeg" : ext, bytes: data.slice() });
+		info.images.push({ ext: imageType(data) ?? (ext === "jpg" ? "jpeg" : ext), bytes: data.slice() });
 		imageIndex.set(path, info.images.length - 1);
 		return info.images.length - 1;
 	};
@@ -230,4 +230,18 @@ export function resolveColors<T>(value: T, theme: string[]): T {
 	if (typeof o.theme === "number" && theme[o.theme]) return { argb: "FF" + applyTint(theme[o.theme], tint).toUpperCase() } as T;
 	if (typeof o.indexed === "number" && o.indexed < 64) return { argb: "FF" + INDEXED[o.indexed] } as T;
 	return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, resolveColors(v, theme)])) as T;
+}
+
+/** 画像の形式を内容から判定する。Excelは貼り付けた画像を image1.tmp のような名前で保存することがある。 */
+export function imageType(b: Uint8Array): string | null {
+	const starts = (sig: number[], at = 0): boolean => sig.every((x, i) => b[at + i] === x);
+	if (starts([0x89, 0x50, 0x4e, 0x47])) return "png";
+	if (starts([0xff, 0xd8, 0xff])) return "jpeg";
+	if (starts([0x47, 0x49, 0x46, 0x38])) return "gif";
+	if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "webp";
+	if (starts([0x49, 0x49, 0x2a, 0]) || starts([0x4d, 0x4d, 0, 0x2a])) return "tiff";
+	if (starts([1, 0, 0, 0]) && starts([0x20, 0x45, 0x4d, 0x46], 40)) return "emf";
+	if (starts([0xd7, 0xcd, 0xc6, 0x9a])) return "wmf";
+	if (starts([0x42, 0x4d])) return "bmp";
+	return null;
 }
