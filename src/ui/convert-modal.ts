@@ -1,5 +1,5 @@
 import { type App, Modal, Setting, type TFile } from "obsidian";
-import type { Issue } from "../core/types";
+import { type Issue, LARGE_CELLS } from "../core/types";
 import { LINK_LABELS, ORIGINAL_LABELS, type OriginalAction, type PluginSettings } from "../settings";
 import { type Job, isExcel, outputFolder, plannedPath } from "../vault/converter";
 import { findExisting } from "../vault/files";
@@ -12,6 +12,7 @@ import { excelToMdOptions, mdToExcelOptions } from "./options";
 export class ConvertModal extends Modal {
 	private items: CheckItem[] = [];
 	private names: string[] = [];
+	private cells: number[] = [];
 	private issues: Issue[] = [];
 	private failed = false;
 	private startEl: HTMLButtonElement | null = null;
@@ -39,6 +40,7 @@ export class ConvertModal extends Modal {
 				const r = await this.engine.call("inspectExcel", [bytes, this.source.extension.toLowerCase(), this.source.basename], this.controller.signal);
 				this.issues = r.issues;
 				this.names = r.sheets.map((s) => s.name);
+				this.cells = r.sheets.map((s) => s.rows * s.cols);
 				this.items = r.sheets.map((s) => ({ label: s.name, detail: `${s.hidden ? "非表示、" : ""}${s.rows} 行、${s.cols} 列、数式 ${s.formulas} 件、画像 ${s.images} 件`, checked: !s.hidden || this.job.settings.excelToMd.includeHiddenSheets }));
 			} else {
 				const r = await this.engine.call("inspectMarkdown", [await this.app.vault.read(this.source)], this.controller.signal);
@@ -107,9 +109,12 @@ export class ConvertModal extends Modal {
 		let ok = true;
 		try {
 			const path = plannedPath(this.job);
-			const split = isExcel(this.source) && this.job.settings.excelToMd.layout === "split";
+			const o = this.job.settings.excelToMd;
+			const chosen = this.cells.filter((_, i) => this.items[i].checked);
+			const large = o.lightenLarge && chosen.length > 1 && chosen.reduce((a, b) => a + b, 0) > LARGE_CELLS;
+			const split = isExcel(this.source) && (o.layout === "split" || large);
 			const exists = !split && findExisting(this.app, path);
-			text = split ? `変換先: ${path.replace(/\.md$/, "")}_シート名.md` : `変換先: ${path}${exists ? "（同名のファイルがあります）" : ""}`;
+			text = split ? `変換先: ${path.replace(/\.md$/, "")}_シート名.md${large ? "（表が大きいため、シートごとに分割します）" : ""}` : `変換先: ${path}${exists ? "（同名のファイルがあります）" : ""}`;
 		} catch (e) {
 			text = e instanceof Error ? e.message : String(e);
 			ok = false;

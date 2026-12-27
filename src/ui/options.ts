@@ -13,6 +13,7 @@ export function excelToMdOptions(el: HTMLElement, s: PluginSettings, save: Save,
 	const flag = (key: { [K in keyof typeof o]: (typeof o)[K] extends boolean ? K : never }[keyof typeof o], name: string, desc: string): void => void toggle(el, name, full ? desc : "", o[key], (v) => ((o[key] = v), save()));
 	choice(el, "出力ファイルの分け方", full ? "分割すると、シート名を付けたファイルをシートの数だけ作成します。" : "", LAYOUT_LABELS, o.layout, (v) => ((o.layout = v), save()));
 	choice(el, "変換方式", full ? "情報保持を優先すると、数式と色をPower Tablesで使える形式で表に含めます。読みやすさを優先すると、数式や色は補助メタデータだけに保存します。" : "", MODE_LABELS, o.mode, (v) => ((o.mode = v), save()));
+	flag("lightenLarge", "大きいブックを自動で軽くする", "表のセルが合計5,000を超えるときは、上の2つの設定にかかわらず、シートごとに分割し、表に色と数式を含めません。無効にすると、ノートを開いたときにObsidianが動かなくなることがあります。");
 	flag("extractImages", "画像を抽出する", "シート内の画像を元の形式のまま保存し、表の後に表示します。");
 	flag("saveMeta", "補助メタデータを保存する", "書式・数式・列幅・結合などをJSONファイルに保存し、Excelへ戻すときに復元します。無効にすると、これらの情報は失われます。");
 	if (!full) return;

@@ -136,6 +136,8 @@ export interface ExcelToMdOptions {
 	sheets: string[] | null;
 	layout: "single" | "split";
 	mode: "preserve" | "readable";
+	/** 表のセルが多いブックは、シートごとに分割し、色と数式のタグを省いて軽くする */
+	lightenLarge: boolean;
 	includeHiddenSheets: boolean;
 	includeHiddenCells: boolean;
 	removeBlank: boolean;
@@ -166,10 +168,14 @@ export interface MdToExcelOptions {
 	restoreFormats: boolean;
 }
 
+/** 1つのノートに入れる表のセル数の目安。これを超えるとObsidianでの表示や編集が重くなりやすい */
+export const LARGE_CELLS = 5000;
+
 export const DEFAULT_E2M: ExcelToMdOptions = {
 	sheets: null,
 	layout: "single",
 	mode: "preserve",
+	lightenLarge: true,
 	includeHiddenSheets: true,
 	includeHiddenCells: true,
 	removeBlank: true,

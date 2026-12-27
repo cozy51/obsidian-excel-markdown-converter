@@ -2,9 +2,11 @@
 import { parseMarkdown, summarize, type MdSummary } from "./md-parse";
 import { parseMetadata, serializeMetadata } from "./metadata";
 import { readExcel } from "./read-excel";
+import { computeBlocks } from "./blocks";
 import { imageToken } from "./tokens";
 import { type MarkdownFile, toMarkdown } from "./to-markdown";
 import { type ImageBytes, toWorkbook } from "./to-workbook";
+import { LARGE_CELLS } from "./types";
 import type { ConversionStats, ExcelToMdOptions, FidelityItem, ImageData, Issue, MdToExcelOptions, SheetSummary, WorkbookModel } from "./types";
 import { compareWorkbooks } from "./verify";
 import { writeExcel } from "./write-excel";
@@ -64,9 +66,11 @@ export async function inspectExcel(bytes: Uint8Array, ext: string, baseName: str
 export async function excelToMarkdown(bytes: Uint8Array, ext: string, baseName: string, opts: ExcelToMdOptions, now: string): Promise<ExcelToMdOutput> {
 	const { model, issues } = await readExcel(bytes, ext, baseName, opts.dateStyle);
 	const source = { name: baseName, ext, size: bytes.length };
+	opts = lighten(model, opts, issues);
 	const r = toMarkdown(model, baseName, source, opts, now);
 	issues.push(...r.issues);
 	if (!opts.keepFormulas && r.stats.formulas) issues.push({ level: "critical", message: `数式 ${r.stats.formulas} 件は、設定により計算結果の値のみを出力しました。` });
+	if (r.files.length > 1) issues.push({ level: "critical", message: "シートごとに分割したため、1つのExcelファイルにまとめて戻すことはできません（シートごとのExcelには戻せます）。" });
 	const meta = opts.saveMeta ? serializeMetadata(r.meta) : null;
 	if (!meta) issues.push({ level: "critical", message: "補助メタデータを保存しないため、書式・数式・配置などのExcel固有の情報は失われます。" });
 
@@ -85,6 +89,21 @@ export async function excelToMarkdown(bytes: Uint8Array, ext: string, baseName: 
 	const lost = fidelity.filter((x) => VALUE_LABELS.has(x.label) && x.kept < x.total);
 	if (meta) for (const x of lost) issues.push({ level: "critical", message: `検証: ${x.label} ${x.total - x.kept} 件が元のExcelと一致しません（例: ${x.samples[0]}）` });
 	return { files: r.files, meta, images, stats: r.stats, issues, fidelity, headings: r.headings };
+}
+
+/** 表が大きすぎてObsidianで開けないノートになるのを防ぐ。 */
+function lighten(model: WorkbookModel, opts: ExcelToMdOptions, issues: Issue[]): ExcelToMdOptions {
+	const sizes = model.sheets
+		.filter((s) => (!opts.sheets || opts.sheets.includes(s.name)) && (s.state === "visible" || opts.includeHiddenSheets))
+		.map((s) => ({ name: s.name, cells: computeBlocks(s, opts).reduce((n, b) => n + (b.kind === "table" ? b.rows.length * b.cols.length : 0), 0) }));
+	const total = sizes.reduce((n, s) => n + s.cells, 0);
+	if (total <= LARGE_CELLS) return opts;
+	const big = sizes.filter((s) => s.cells > LARGE_CELLS);
+	if (big.length) issues.push({ level: "warn", message: `表が大きいため、開くと重くなる可能性があります: ${big.map((s) => `${s.name}（${s.cells.toLocaleString("en-US")} セル）`).join("、")}` });
+	if (!opts.lightenLarge) return opts;
+	const split = sizes.length > 1;
+	issues.push({ level: "info", message: `表のセルが多いため（合計 ${total.toLocaleString("en-US")} セル）、${split ? "シートごとにファイルを分割し、" : ""}色と数式のタグを省いて軽くしました。${opts.saveMeta ? "色と数式は補助メタデータに保存しています。" : ""}` });
+	return { ...opts, layout: split ? "split" : opts.layout, mode: "readable" };
 }
 
 const VALUE_LABELS = new Set(["値", "文字列", "数値", "日付・時刻", "論理値", "エラー値", "数式の計算結果", "シート名・並び順"]);

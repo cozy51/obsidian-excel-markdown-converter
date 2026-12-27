@@ -9,6 +9,30 @@ import { chartBook, gridBook, legacyBook, richBook, simpleBook } from "./helpers
 
 const lossy = (f: FidelityItem[]): string[] => f.filter((x) => x.kept < x.total).map((x) => `${x.label} ${x.kept}/${x.total} ${x.samples.join(" ")}`);
 
+describe("大きいブック", () => {
+	it("自動で分割して軽くし、シートごとに数式と書式を戻せる", async () => {
+		const wb = new ExcelJS.Workbook();
+		for (const name of ["甲", "乙"]) {
+			const s = wb.addWorksheet(name);
+			for (let r = 1; r <= 300; r++) for (let c = 1; c <= 10; c++) {
+				const x = s.getCell(r, c);
+				x.value = c === 10 && r > 1 ? { formula: `B${r}*2`, result: r * 2 } : c === 2 && r > 1 ? r : `値${r}-${c}`;
+				x.font = { color: { argb: "FF0070C0" } };
+			}
+		}
+		const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
+		const o = await toMd(bytes);
+		expect(o.files.map((f) => f.sheet)).toEqual(["甲", "乙"]);
+		expect(o.files.every((f) => !f.text.includes("<span"))).toBe(true);
+		const { model } = await back(o);
+		expect(cell(model, "甲", "J5")).toMatchObject({ f: "B5*2", v: 10 });
+		expect(styleOf(model, cell(model, "甲", "A5")).font?.color?.argb).toBe("FF0070C0");
+		const heavy = await toMd(bytes, { lightenLarge: false });
+		expect(heavy.files).toHaveLength(1);
+		expect(heavy.files[0].text).toContain("<span");
+	});
+});
+
 describe("Excel → Markdown", () => {
 	it("依頼書の例と同じ標準Markdownになる", async () => {
 		const o = await toMd(await simpleBook(), { addProperties: false });
