@@ -145,7 +145,7 @@ export class Converter {
 		report.issues.push(...out.issues);
 		report.fidelity = out.fidelity;
 
-		const target = await this.resolvePaths(job, ui, "md", out.files.map((f) => f.sheet ?? ""));
+		const target = await this.resolvePaths(job, ui, "md", out.files.map((f) => (f.sheet === null ? "" : `${f.number}_${f.sheet}`)));
 		if (!target) return null;
 		check(signal);
 		const folder = outputFolder(job);

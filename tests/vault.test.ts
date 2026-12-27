@@ -93,6 +93,16 @@ describe("変換と保存", () => {
 		expect(r.images[0]).toMatch(/^a\/img\//);
 	});
 
+	it("分割したファイルに元の並び順の番号を付け、一部だけ選んでも番号を変えない", async () => {
+		const src = await put("a.xlsx", await simpleBook());
+		const s = mergeSettings(null);
+		s.excelToMd.layout = "split";
+		expect((await conv.run({ source: src, settings: s, original: "keep" }, ui)).outputs).toEqual(["a_01_部品一覧.md", "a_02_改訂履歴.md"]);
+		s.excelToMd.sheets = ["改訂履歴"];
+		s.conflict = "overwrite";
+		expect((await conv.run({ source: src, settings: s, original: "keep" }, ui)).outputs).toEqual(["a_02_改訂履歴.md"]);
+	});
+
 	it("同じ画像は再利用し、内容が違えば別名にする", async () => {
 		const src = await put("b.xlsx", await richBook());
 		const r1 = await conv.run(job(src), ui);
