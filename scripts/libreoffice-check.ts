@@ -11,13 +11,14 @@ import { readExcel } from "../src/core/read-excel";
 import type { WorkbookModel } from "../src/core/types";
 import { back, toMd } from "../tests/helpers/convert";
 import { gridBook, richBook, simpleBook } from "../tests/helpers/fixtures";
+import { tableBook } from "../tests/helpers/table-book";
 
 const dir = mkdtempSync(join(tmpdir(), "excel-md-"));
 // LibreOfficeは論理値を =TRUE() として保存し直すため、論理値は数式の有無を比べない
 const values = (m: WorkbookModel): unknown => m.sheets.map((s) => [s.name, s.images.length, s.merges, [...s.rows].flatMap(([r, cells]) => [...cells].filter(([, x]) => x.v !== null && x.v !== "").map(([c, x]) => [r, c, x.t, x.v, x.t !== "b" && Boolean(x.f)]))]);
 try {
 	mkdirSync(join(dir, "out"));
-	const books: [string, Uint8Array][] = [["simple", await simpleBook()], ["rich", await richBook()], ["grid", await gridBook()]];
+	const books: [string, Uint8Array][] = [["simple", await simpleBook()], ["rich", await richBook()], ["grid", await gridBook()], ["table", await tableBook()]];
 	for (const [name, bytes] of books) writeFileSync(join(dir, `${name}.xlsx`), (await back(await toMd(bytes))).out.bytes);
 	execFileSync("soffice", [`-env:UserInstallation=file://${dir}/profile`, "--headless", "--convert-to", "xlsx", "--outdir", join(dir, "out"), ...books.map(([n]) => join(dir, `${n}.xlsx`))], { stdio: "pipe", timeout: 90000 });
 	for (const [name] of books) {

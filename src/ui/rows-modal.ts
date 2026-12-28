@@ -25,7 +25,7 @@ export class RowsModal extends Modal {
 
 	onOpen(): void {
 		this.modalEl.addClass("excel-md-modal");
-		this.setTitle("行をノートに変換");
+		this.setTitle("Excelの1行を1つのノートに変換");
 		this.contentEl.createEl("p", { text: `「${this.source.name}」を読み取っています` });
 		void this.guard(async () => {
 			this.bytes = new Uint8Array(await this.app.vault.readBinary(this.source));

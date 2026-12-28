@@ -3,11 +3,12 @@ import { alignTables } from "./align";
 import { range } from "./blocks";
 import { type Ref, fromPowerTables, mapFormula } from "./formula";
 import { decodeUrl, parseInline, parsePtb, toArgb } from "./inline";
+import { settleTables } from "./tables";
 import type { MdBlock, MdDoc, MdTable, MdText } from "./md-parse";
 import type { BlockMeta, Metadata, SheetMeta } from "./metadata";
 import { SheetNamer } from "./sheet-name";
 import { cellColors, linkUrl, normalize } from "./to-markdown";
-import type { Cell, ConversionStats, ImageData, ImagePlacement, Issue, MdToExcelOptions, Rect, SheetModel, StyleJson, WorkbookModel } from "./types";
+import type { Cell, ConversionStats, ImageData, ImagePlacement, Issue, MdToExcelOptions, Rect, SheetModel, StyleJson, TablePart, WorkbookModel } from "./types";
 import { displayText, hash, inferValue } from "./values";
 
 const BLANK = hash("");
@@ -190,7 +191,7 @@ export function toWorkbook(doc: MdDoc, baseName: string, meta: Metadata | null, 
 		}
 	}
 	stats.tables = sections.reduce((n, s) => n + s.blocks.filter((b) => b.kind === "table").length, 0);
-	return { model: { sheets, styles: ctx.styles.list, images: ctx.outImages, names }, issues: ctx.issues, stats, metaApplied: useMeta };
+	return { model: { sheets, styles: ctx.styles.list, images: ctx.outImages, names, ...(useMeta && meta.theme ? { theme: meta.theme } : {}) }, issues: ctx.issues, stats, metaApplied: useMeta };
 }
 
 /* ---------- セルの生成 ---------- */
@@ -645,6 +646,10 @@ function buildFromMeta(name: string, blocks: MdBlock[] | null, sm: SheetMeta, me
 	}
 	sheet.merges = mapMerges(old, map, sheet, where, ctx);
 	sheet.extras = structuredClone(old.extras);
+	if (sheet.extras.tables) {
+		sheet.extras.tables = sheet.extras.tables.flatMap((t) => moveTable(t, map, [...tables.values()]) ?? []);
+		settleTables(sheet, where, ctx.issues);
+	}
 	placeOldImages(sheet, old, md, meta, map, colIn.bind(null, main), ctx);
 	const added = [...tables.values()].flatMap((t) => t.colOf.flatMap((o, j) => (o < 0 ? [t.cols[j]] : [])));
 	if (added.length && ctx.opts.autoWidth) {
@@ -748,6 +753,33 @@ function editedCell(p: Parsed, prev: Cell | undefined, textual: boolean | undefi
 	const s = keepFmt ? prev.s : ctx.styles.with(prev.s, { numFmt: own });
 	if (s !== undefined) cell.s = s;
 	return cell;
+}
+
+/** 行・列の追加や削除に合わせてテーブルの範囲を移す。末尾に追加した行と列もテーブルに含める。 */
+function moveTable(t: TablePart, map: SheetMap, placed: PlacedTable[]): TablePart | null {
+	const rect = parseRect(t.ref);
+	if (!rect) return null;
+	const [r1, c1, r2, c2] = rect;
+	const present = (l: (number | null)[]): number[] => l.filter((x): x is number => x !== null);
+	const rows = present(range(r1, r2).map(map.row));
+	if (!rows.length || (t.header && map.row(r1) !== Math.min(...rows)) || (t.totals && map.row(r2) !== Math.max(...rows))) return null;
+	const cols = range(c1, c2).map((c) => map.col(r1, c));
+	if (!present(cols).length) return null;
+	let bottom = Math.max(...rows);
+	let right = Math.max(...present(cols));
+	const left = Math.min(...present(cols));
+	const p = placed.find((x) => x.block.rows.includes(r1) && x.block.cols.some((c) => c >= c1 && c <= c2));
+	if (p) {
+		if (!t.totals) for (let i = p.rows.indexOf(bottom) + 1; i > 0 && p.rowOf[i] === -1 && p.rows[i] === bottom + 1; i++) bottom++;
+		for (let j = p.cols.indexOf(right) + 1; j > 0 && p.colOf[j] === -1 && p.cols[j] === right + 1; j++) right++;
+	}
+	const from = range(left, right).map((c) => cols.indexOf(c));
+	const same = from.length === t.columns.length && from.every((o, i) => o === i);
+	return {
+		...t, ref: rectRef([Math.min(...rows), left, bottom, right]),
+		columns: from.map((o) => t.columns[o] ?? ""), details: from.map((o) => ({ ...t.details[o] })),
+		filter: same || t.filter === null ? t.filter : "",
+	};
 }
 
 function mapMerges(old: SheetModel, map: SheetMap, sheet: SheetModel, where: string, ctx: Ctx): Rect[] {

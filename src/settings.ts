@@ -23,7 +23,8 @@ export interface PluginSettings {
 	links: LinkPolicy;
 	conflict: ConflictPolicy;
 	confirm: boolean;
-	report: ReportPolicy;
+	/** 変換レポートの自動保存。以前の設定名 report は、初期値が「警告がある場合は保存」だったため引き継がない */
+	saveReport: ReportPolicy;
 	notify: boolean;
 	recursive: boolean;
 }
@@ -42,15 +43,16 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	links: "replace",
 	conflict: "ask",
 	confirm: true,
-	report: "issues",
+	saveReport: "never",
 	notify: true,
 	recursive: true,
 };
 
 export function mergeSettings(saved: Partial<PluginSettings> | null | undefined): PluginSettings {
+	const { report: _old, ...rest } = (saved ?? {}) as Partial<PluginSettings> & { report?: unknown };
 	return {
 		...DEFAULT_SETTINGS,
-		...saved,
+		...rest,
 		excelToMd: { ...DEFAULT_E2M, ...saved?.excelToMd, sheets: null },
 		mdToExcel: { ...DEFAULT_M2E, ...saved?.mdToExcel, tables: null },
 	};
@@ -61,6 +63,12 @@ export const ORIGINAL_LABELS: Record<OriginalAction, string> = {
 	trash: "ゴミ箱へ移動する",
 	backup: "バックアップフォルダへ移動する",
 	delete: "完全に削除する",
+};
+/** メニューで「元のExcelを…」に続ける文字 */
+export const REPLACE_LABELS: Record<PluginSettings["replaceAction"], string> = {
+	trash: "ゴミ箱へ移動",
+	backup: "バックアップへ移動",
+	delete: "完全に削除",
 };
 export const CONFLICT_LABELS: Record<ConflictPolicy, string> = {
 	ask: "ファイルごとに確認する",

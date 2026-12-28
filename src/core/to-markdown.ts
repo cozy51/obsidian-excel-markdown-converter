@@ -69,6 +69,7 @@ export function toMarkdown(model: WorkbookModel, title: string, source: Metadata
 		styles: model.styles,
 		images: model.images.map((m, i) => ({ ext: m.ext, file: used.has(i) ? imageToken(i, m.ext) : "" })),
 		names: model.names,
+		...(model.theme ? { theme: model.theme } : {}),
 		sheets: metas,
 	};
 	return { files, meta, stats, issues, usedImages: [...used.values()], headings: bodies.map((b) => b.sheet.name) };

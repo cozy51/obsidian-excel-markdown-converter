@@ -23,6 +23,7 @@ export interface Metadata {
 	styles: StyleJson[];
 	images: { ext: string; file: string }[];
 	names: DefinedName[];
+	theme?: string;
 	sheets: SheetMeta[];
 }
 
@@ -96,6 +97,7 @@ export function serializeMetadata(m: Metadata): string {
 			`\t"styles": ${list(m.styles.map(j), "\t")},`,
 			`\t"images": ${list(m.images.map(j), "\t")},`,
 			`\t"names": ${j(m.names)},`,
+			...(m.theme ? [`\t"theme": ${j(m.theme)},`] : []),
 			`\t"sheets": ${list(sheets, "\t")}`,
 			"}",
 		].join("\n") + "\n"
@@ -164,6 +166,7 @@ function upgrade(raw: Record<string, unknown>): Metadata {
 		styles,
 		images,
 		names: raw.names as DefinedName[],
+		...(typeof raw.theme === "string" ? { theme: raw.theme } : {}),
 		sheets,
 	};
 }

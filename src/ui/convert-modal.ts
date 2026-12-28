@@ -28,7 +28,7 @@ export class ConvertModal extends Modal {
 
 	onOpen(): void {
 		this.modalEl.addClass("excel-md-modal");
-		this.setTitle(isExcel(this.source) ? "Markdownに変換" : "Excelに変換");
+		this.setTitle(isExcel(this.source) ? "ExcelをMarkdownに変換" : "MarkdownをExcelに変換");
 		this.contentEl.createEl("p", { text: `「${this.source.name}」を読み取っています` });
 		void this.load();
 	}

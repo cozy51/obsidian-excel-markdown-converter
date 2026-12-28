@@ -1,6 +1,6 @@
 import { type Menu, Plugin, type TAbstractFile, TFile, TFolder } from "obsidian";
 import workerSource from "worker:engine";
-import { type OriginalAction, type PluginSettings, mergeSettings } from "./settings";
+import { type OriginalAction, type PluginSettings, REPLACE_LABELS, mergeSettings } from "./settings";
 import { BatchModal, type BatchKind, collect } from "./ui/batch-modal";
 import { PickModal, ProgressModal, confirmDelete, interaction, notice } from "./ui/common";
 import { ConvertModal } from "./ui/convert-modal";
@@ -44,17 +44,17 @@ export default class ExcelMarkdownPlugin extends Plugin {
 
 	private fileMenu(menu: Menu, file: TAbstractFile): void {
 		if (file instanceof TFolder) {
-			this.item(menu, "フォルダ内のExcelを一括変換", "files", () => this.batch(file, "excel"));
-			this.item(menu, "フォルダ内のMarkdownを一括変換", "files", () => this.batch(file, "markdown"));
+			this.item(menu, "フォルダ内のExcelをMarkdownに一括変換", "files", () => this.batch(file, "excel"));
+			this.item(menu, "フォルダ内のMarkdownをExcelに一括変換", "files", () => this.batch(file, "markdown"));
 		} else if (file instanceof TFile && isExcel(file)) {
-			this.item(menu, "Markdownに変換", "file-text", () => this.convert(file, "convert"));
-			this.item(menu, "Markdownに変換して元ファイルを置換", "replace", () => this.convert(file, "replace"));
-			this.item(menu, "変換対象シートを選択", "list-checks", () => this.convert(file, "select"));
-			this.item(menu, "行をノートに変換", "database", () => new RowsModal(this.app, this.engine, file).open());
+			this.item(menu, "ExcelをMarkdownに変換", "file-text", () => this.convert(file, "convert"));
+			this.item(menu, `ExcelをMarkdownに変換し、元のExcelを${REPLACE_LABELS[this.settings.replaceAction]}`, "replace", () => this.convert(file, "replace"));
+			this.item(menu, "Excelのシートを選んでMarkdownに変換", "list-checks", () => this.convert(file, "select"));
+			this.item(menu, "Excelの1行を1つのノートに変換", "database", () => new RowsModal(this.app, this.engine, file).open());
 		} else if (file instanceof TFile && isMarkdown(file)) {
-			this.item(menu, "Excelに変換", "table", () => this.convert(file, "convert"));
-			this.item(menu, "Excelに変換して元ファイルを置換", "replace", () => this.convert(file, "replace"));
-			this.item(menu, "変換対象テーブルを選択", "list-checks", () => this.convert(file, "select"));
+			this.item(menu, "MarkdownをExcelに変換", "table", () => this.convert(file, "convert"));
+			this.item(menu, `MarkdownをExcelに変換し、元のMarkdownを${REPLACE_LABELS[this.settings.replaceAction]}`, "replace", () => this.convert(file, "replace"));
+			this.item(menu, "Markdownの表を選んでExcelに変換", "list-checks", () => this.convert(file, "select"));
 		}
 	}
 
@@ -91,16 +91,16 @@ export default class ExcelMarkdownPlugin extends Plugin {
 			callback: () => new PickModal(this.app, this.app.vault.getAllLoadedFiles().filter((f): f is TFolder => f instanceof TFolder), "フォルダを選択してください", (f) => this.batch(f, kind)).open(),
 		});
 		excel("excel-to-markdown", "ExcelをMarkdownに変換", "file-text", (f) => this.convert(f, "convert"));
-		excel("excel-to-markdown-replace", "ExcelをMarkdownに変換して元ファイルを置換", "replace", (f) => this.convert(f, "replace"));
-		excel("excel-select-sheets", "シートを選択してMarkdownに変換", "list-checks", (f) => this.convert(f, "select"));
+		excel("excel-to-markdown-replace", "ExcelをMarkdownに変換し、元のExcelを置き換え", "replace", (f) => this.convert(f, "replace"));
+		excel("excel-select-sheets", "Excelのシートを選んでMarkdownに変換", "list-checks", (f) => this.convert(f, "select"));
 		excel("excel-to-markdown-direct", "ExcelをMarkdownに変換（確認画面なし）", "zap", (f) => this.convert(f, "direct"));
 		note("markdown-to-excel", "現在のノートをExcelに変換", "table", (f) => this.convert(f, "convert"));
-		note("markdown-to-excel-replace", "現在のノートをExcelに変換して元ファイルを置換", "replace", (f) => this.convert(f, "replace"));
-		note("markdown-select-tables", "テーブルを選択してExcelに変換", "list-checks", (f) => this.convert(f, "select"));
+		note("markdown-to-excel-replace", "現在のノートをExcelに変換し、元のノートを置き換え", "replace", (f) => this.convert(f, "replace"));
+		note("markdown-select-tables", "現在のノートの表を選んでExcelに変換", "list-checks", (f) => this.convert(f, "select"));
 		note("markdown-to-excel-direct", "現在のノートをExcelに変換（確認画面なし）", "zap", (f) => this.convert(f, "direct"));
-		folder("batch-excel", "フォルダ内のExcelを一括変換", "excel");
-		folder("batch-markdown", "フォルダ内のMarkdownを一括変換", "markdown");
-		excel("rows-to-notes", "Excelの行をノートに変換", "database", (f) => new RowsModal(this.app, this.engine, f).open());
+		folder("batch-excel", "フォルダ内のExcelをMarkdownに一括変換", "excel");
+		folder("batch-markdown", "フォルダ内のMarkdownをExcelに一括変換", "markdown");
+		excel("rows-to-notes", "Excelの1行を1つのノートに変換", "database", (f) => new RowsModal(this.app, this.engine, f).open());
 		this.addCommand({
 			id: "show-report", name: "直前の変換結果を表示", icon: "clipboard-list",
 			checkCallback: (checking) => {
@@ -154,7 +154,7 @@ export default class ExcelMarkdownPlugin extends Plugin {
 		if (!reports.length) return void notice("変換をキャンセルしました。");
 		const problem = reports.some(hasProblem);
 		let saved = "";
-		const policy = this.settings.report;
+		const policy = this.settings.saveReport;
 		if (policy === "always" || (policy === "issues" && problem)) {
 			try {
 				saved = `\nレポート: ${(await saveReport(this.app, this.settings, reports)).path}`;
