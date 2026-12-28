@@ -67,6 +67,11 @@ describe("Excelのテーブル機能", () => {
 		expect(part(none.out.bytes, "xl/tables/table1.xml")).not.toContain("autoFilter");
 	});
 
+	it("真偽値を true と書いたテーブルも読み取る", async () => {
+		const { model } = await back(await toMd(await tableBook((s) => s.replace('showRowStripes="1"', 'showRowStripes="true"'))));
+		expect(model.sheets[0].extras.tables![0].style?.rows).toBe(true);
+	});
+
 	it("独自のテーブルスタイルは標準のスタイルに置き換えて知らせる", async () => {
 		const { out } = await back(await toMd(await tableBook((s) => s.replace("TableStyleLight15", "自作"))));
 		expect(part(out.bytes, "xl/tables/table1.xml")).toContain('name="TableStyleLight15"');

@@ -13,7 +13,7 @@ const FALLBACK = "TableStyleLight15";
 export function readTable(t: XmlNode, raw: string): TablePart {
 	const text = (s: string): string => s.replace(/_x000a_/gi, "\n");
 	const style = child(t, "tableStyleInfo");
-	const on = (k: string): boolean => style?.attrs[k] === "1";
+	const on = (k: string): boolean => style?.attrs[k] === "1" || style?.attrs[k] === "true";
 	// 絞り込み条件は、ほかの部品を参照しない単純なものだけをそのまま保持する
 	const filter = /<autoFilter\b[^>]*>([\s\S]*?)<\/autoFilter>/.exec(raw)?.[1] ?? "";
 	const formula = (c: XmlNode, name: string): string | undefined => child(c, name)?.text || undefined;
