@@ -35,7 +35,7 @@ Obsidian 1.5.7以降のデスクトップ版が必要です。
 
 | 右クリックの対象 | メニュー |
 | --- | --- |
-| Excelファイル | ExcelをMarkdownに変換 / ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動 / Excelのシートを選んでMarkdownに変換 / Excelの1行を1つのノートに変換 |
+| Excelファイル | ExcelをMarkdownに変換 / ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動 / Excelのシートを選んでMarkdownに変換 |
 | Markdownファイル | MarkdownをExcelに変換 / MarkdownをExcelに変換し、元のMarkdownをゴミ箱へ移動 / Markdownの表を選んでExcelに変換 |
 | フォルダ | フォルダ内のExcelをMarkdownに一括変換 / フォルダ内のMarkdownをExcelに一括変換 |
 | 複数のファイル | 選んだファイルをまとめて変換 |
@@ -92,7 +92,9 @@ Markdownの表では表せない情報（数式、書式、列幅、結合、画
 
 ### Excelの1行を1つのノートに変換
 
-Excelの1行を1つのノートにし、各列をプロパティにします。一覧表示用の `.base` ファイルも作れます（Basesを使うにはObsidian 1.9以降が必要です）。通常の変換とは独立した機能で、元のExcelは変更しません。
+Excelの1行を1つのノートにし、各列をプロパティにします。一覧表示用の `.base` ファイルも作れます（Basesを使うにはObsidian 1.9以降が必要です）。元のExcelは変更しません。
+
+右クリックメニューにはありません。設定の「そのほかの機能」にある「Excelを選ぶ」か、コマンドパレットの「Excelの1行を1つのノートに変換」から使います。
 
 ## 保持できる情報
 

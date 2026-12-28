@@ -66,7 +66,7 @@ const waitNotice = async (n) => page.waitForFunction((n) => window.notices.lengt
 const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
 const step = (name) => console.log(`確認: ${name}`);
 
-assert.deepEqual(await page.evaluate(() => window.menu("業務/部品表.xlsx").map((i) => i.title)), ["ExcelをMarkdownに変換", "ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動", "Excelのシートを選んでMarkdownに変換", "Excelの1行を1つのノートに変換"]);
+assert.deepEqual(await page.evaluate(() => window.menu("業務/部品表.xlsx").map((i) => i.title)), ["ExcelをMarkdownに変換", "ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動", "Excelのシートを選んでMarkdownに変換"]);
 assert.deepEqual(await page.evaluate(() => window.menu("メモ.md").map((i) => i.title)), ["MarkdownをExcelに変換", "MarkdownをExcelに変換し、元のMarkdownをゴミ箱へ移動", "Markdownの表を選んでExcelに変換"]);
 assert.deepEqual(await page.evaluate(() => window.menu("業務").map((i) => i.title)), ["フォルダ内のExcelをMarkdownに一括変換", "フォルダ内のMarkdownをExcelに一括変換"]);
 step("右クリックメニュー");
@@ -147,15 +147,19 @@ assert.match((await notices()).at(-1), /変換しました/);
 assert.ok(worst < 1000, `画面の停止が長い: ${worst}ms`);
 step(`2万行の変換中のキャンセルと再実行（画面が止まった最長時間 ${Math.round(worst)}ms）`);
 
-await page.evaluate(() => window.run("業務/部品表.xlsx", "Excelの1行を1つのノートに変換"));
+const openSettings = () => page.evaluate(() => { document.querySelectorAll(".notice").forEach((n) => n.remove()); plugin.tab.display(); document.body.append(plugin.tab.containerEl); });
+await openSettings();
+await page.getByRole("button", { name: "Excelを選ぶ" }).click();
+await button("業務/部品表.xlsx").click();
+await page.evaluate(() => plugin.tab.containerEl.remove());
 await modal.getByRole("button", { name: /件のノートを作成/ }).waitFor({ timeout: 15000 });
 await shot("6_行をノートに変換");
 await modal.getByRole("button", { name: /件のノートを作成/ }).click();
 await page.waitForFunction(() => /作成しました/.test(window.notices.at(-1)));
 assert.ok((await page.evaluate(() => window.paths())).some((p) => p.endsWith(".base")));
-step("行をノートに変換");
+step("設定画面から、行をノートに変換");
 
-await page.evaluate(() => { document.querySelectorAll(".notice").forEach((n) => n.remove()); plugin.tab.display(); document.body.append(plugin.tab.containerEl); });
+await openSettings();
 await shot("7_設定画面");
 await page.getByRole("button", { name: "初期値に戻す" }).click();
 await button("初期値に戻す").click();
