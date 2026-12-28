@@ -32,6 +32,9 @@ export class Vault {
 	/** 指定したパスへの書き込みを失敗させる */
 	failOn: ((op: string, path: string) => boolean) | null = null;
 
+	getRoot(): TFolder {
+		return this.root;
+	}
 	private guard(op: string, path: string): void {
 		if (this.failOn?.(op, path)) throw new Error(`書き込みエラー: ${path}`);
 	}

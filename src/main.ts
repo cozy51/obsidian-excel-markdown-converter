@@ -50,7 +50,6 @@ export default class ExcelMarkdownPlugin extends Plugin {
 			this.item(menu, "ExcelをMarkdownに変換", "file-text", () => this.convert(file, "convert"));
 			this.item(menu, `ExcelをMarkdownに変換し、元のExcelを${REPLACE_LABELS[this.settings.replaceAction]}`, "replace", () => this.convert(file, "replace"));
 			this.item(menu, "Excelのシートを選んでMarkdownに変換", "list-checks", () => this.convert(file, "select"));
-			this.item(menu, "Excelの1行を1つのノートに変換", "database", () => new RowsModal(this.app, this.engine, file).open());
 		} else if (file instanceof TFile && isMarkdown(file)) {
 			this.item(menu, "MarkdownをExcelに変換", "table", () => this.convert(file, "convert"));
 			this.item(menu, `MarkdownをExcelに変換し、元のMarkdownを${REPLACE_LABELS[this.settings.replaceAction]}`, "replace", () => this.convert(file, "replace"));
@@ -72,9 +71,7 @@ export default class ExcelMarkdownPlugin extends Plugin {
 			callback: () => {
 				const active = this.app.workspace.getActiveFile();
 				if (active && isExcel(active)) return run(active);
-				const files = collect(this.app.vault.getRoot(), "excel", true);
-				if (!files.length) return void notice("Vault内にExcelファイルがありません。");
-				new PickModal(this.app, files, "Excelファイルを選択してください", run).open();
+				this.pickExcel(run);
 			},
 		});
 		const note = (id: string, name: string, icon: string, run: (f: TFile) => void): void => void this.addCommand({
@@ -100,7 +97,7 @@ export default class ExcelMarkdownPlugin extends Plugin {
 		note("markdown-to-excel-direct", "現在のノートをExcelに変換（確認画面なし）", "zap", (f) => this.convert(f, "direct"));
 		folder("batch-excel", "フォルダ内のExcelをMarkdownに一括変換", "excel");
 		folder("batch-markdown", "フォルダ内のMarkdownをExcelに一括変換", "markdown");
-		excel("rows-to-notes", "Excelの1行を1つのノートに変換", "database", (f) => new RowsModal(this.app, this.engine, f).open());
+		excel("rows-to-notes", "Excelの1行を1つのノートに変換", "database", (f) => this.openRows(f));
 		this.addCommand({
 			id: "show-report", name: "直前の変換結果を表示", icon: "clipboard-list",
 			checkCallback: (checking) => {
@@ -109,6 +106,21 @@ export default class ExcelMarkdownPlugin extends Plugin {
 				return true;
 			},
 		});
+	}
+
+	private pickExcel(run: (f: TFile) => void): void {
+		const files = collect(this.app.vault.getRoot(), "excel", true);
+		if (!files.length) return void notice("Vault内にExcelファイルがありません。");
+		new PickModal(this.app, files, "Excelファイルを選択してください", run).open();
+	}
+
+	private openRows(file: TFile): void {
+		new RowsModal(this.app, this.engine, file).open();
+	}
+
+	/** 設定画面から、行をノートにする機能を開く。 */
+	rowsToNotes(): void {
+		this.pickExcel((f) => this.openRows(f));
 	}
 
 	private showReport(): void {

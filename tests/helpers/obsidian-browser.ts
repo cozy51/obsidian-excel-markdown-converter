@@ -49,7 +49,18 @@ export class Modal {
 	onOpen(): void {}
 	onClose(): void {}
 }
-export class FuzzySuggestModal extends Modal { setPlaceholder(): void {} }
+export class FuzzySuggestModal extends Modal {
+	setPlaceholder(): void {}
+	getItems(): unknown[] { return []; }
+	getItemText(_item: unknown): string { return ""; }
+	onChooseItem(_item: unknown): void {}
+	onOpen(): void {
+		for (const x of this.getItems()) {
+			const b = make.call(this.contentEl, "button", { text: this.getItemText(x) }) as HTMLButtonElement;
+			b.addEventListener("click", () => { this.close(); this.onChooseItem(x); });
+		}
+	}
+}
 export class AbstractInputSuggest { constructor(public app: App) {} }
 
 class Text {
