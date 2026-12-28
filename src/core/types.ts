@@ -92,7 +92,22 @@ export interface SheetModel {
 	extras: SheetExtras;
 }
 
+/** Excelのテーブル機能（挿入 → テーブル） */
+export interface TablePart {
+	name: string;
+	ref: string;
+	header: boolean;
+	totals: boolean;
+	/** フィルターのボタンがなければ null。あれば絞り込み条件のXML（条件なしは空文字） */
+	filter: string | null;
+	columns: string[];
+	/** 列ごとの、集計行の文字・関数・式と、計算列の式 */
+	details: { label?: string; fn?: string; total?: string; calc?: string }[];
+	style: { name: string; first: boolean; last: boolean; rows: boolean; cols: boolean } | null;
+}
+
 export interface SheetExtras {
+	tables?: TablePart[];
 	views?: unknown[];
 	autoFilter?: string;
 	conditional?: { ref: string; rules: { formulae?: unknown[] }[] }[];
@@ -114,6 +129,8 @@ export interface WorkbookModel {
 	styles: StyleJson[];
 	images: ImageData[];
 	names: DefinedName[];
+	/** テーマのXML。標準フォントとテーブルスタイルの色を決める */
+	theme?: string;
 }
 
 export type IssueLevel = "info" | "warn" | "critical";

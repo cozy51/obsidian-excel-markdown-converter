@@ -66,12 +66,12 @@ const waitNotice = async (n) => page.waitForFunction((n) => window.notices.lengt
 const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
 const step = (name) => console.log(`確認: ${name}`);
 
-assert.deepEqual(await page.evaluate(() => window.menu("業務/部品表.xlsx").map((i) => i.title)), ["Markdownに変換", "Markdownに変換して元ファイルを置換", "変換対象シートを選択", "行をノートに変換"]);
-assert.deepEqual(await page.evaluate(() => window.menu("メモ.md").map((i) => i.title)), ["Excelに変換", "Excelに変換して元ファイルを置換", "変換対象テーブルを選択"]);
-assert.deepEqual(await page.evaluate(() => window.menu("業務").map((i) => i.title)), ["フォルダ内のExcelを一括変換", "フォルダ内のMarkdownを一括変換"]);
+assert.deepEqual(await page.evaluate(() => window.menu("業務/部品表.xlsx").map((i) => i.title)), ["ExcelをMarkdownに変換", "ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動", "Excelのシートを選んでMarkdownに変換", "Excelの1行を1つのノートに変換"]);
+assert.deepEqual(await page.evaluate(() => window.menu("メモ.md").map((i) => i.title)), ["MarkdownをExcelに変換", "MarkdownをExcelに変換し、元のMarkdownをゴミ箱へ移動", "Markdownの表を選んでExcelに変換"]);
+assert.deepEqual(await page.evaluate(() => window.menu("業務").map((i) => i.title)), ["フォルダ内のExcelをMarkdownに一括変換", "フォルダ内のMarkdownをExcelに一括変換"]);
 step("右クリックメニュー");
 
-await page.evaluate(() => window.run("業務/部品表.xlsx", "Markdownに変換"));
+await page.evaluate(() => window.run("業務/部品表.xlsx", "ExcelをMarkdownに変換"));
 await button("変換").waitFor({ timeout: 15000 });
 await shot("1_変換画面");
 await button("全解除").click();
@@ -84,7 +84,7 @@ const md = await page.evaluate(() => window.text("業務/部品表.md"));
 assert.match(md, /class="ptb"/);
 step("WorkerでのExcelからMarkdownへの変換と、変換画面");
 
-await page.evaluate(() => window.run("業務/部品表.md", "Excelに変換"));
+await page.evaluate(() => window.run("業務/部品表.md", "MarkdownをExcelに変換"));
 await button("変換").waitFor();
 await modal.getByRole("textbox").first().fill("復元");
 await button("変換").click();
@@ -96,7 +96,7 @@ const same = await page.evaluate(async () => {
 assert.equal(same, true);
 step("Excel → Markdown → Excel の往復で、値・数式・結合・画像が一致");
 
-await page.evaluate(() => window.run("業務/グラフ.xlsx", "Markdownに変換して元ファイルを置換"));
+await page.evaluate(() => window.run("業務/グラフ.xlsx", "ExcelをMarkdownに変換し、元のExcelをゴミ箱へ移動"));
 await button("変換").waitFor();
 await button("変換").click();
 await button("元ファイルを残す").waitFor({ timeout: 15000 });
@@ -112,7 +112,7 @@ await shot("3_変換結果");
 await button("閉じる").click();
 step("保持できない情報の警告と、元ファイルの保護");
 
-await page.evaluate(() => window.run("業務", "フォルダ内のExcelを一括変換"));
+await page.evaluate(() => window.run("業務", "フォルダ内のExcelをMarkdownに一括変換"));
 await button("一括変換").waitFor();
 await shot("4_一括変換");
 await button("一括変換").click();
@@ -132,7 +132,7 @@ await page.evaluate(async () => {
 	let last = performance.now();
 	const tick = () => { const n = performance.now(); window.frames.push(n - last); last = n; window.raf = requestAnimationFrame(tick); };
 	tick();
-	window.run("大/大きい表.xlsx", "Markdownに変換");
+	window.run("大/大きい表.xlsx", "ExcelをMarkdownに変換");
 });
 await page.locator(".excel-md-progress").waitFor({ timeout: 15000 });
 await page.waitForTimeout(500);
@@ -140,14 +140,14 @@ await button("キャンセル").click();
 await page.waitForFunction(() => window.notices.at(-1).includes("中止"), null, { timeout: 15000 });
 assert.deepEqual((await page.evaluate(() => window.paths())).filter((p) => p.includes("大きい表")), ["大/大きい表.xlsx"]);
 const count = (await notices()).length;
-await page.evaluate(() => window.run("大/大きい表.xlsx", "Markdownに変換"));
+await page.evaluate(() => window.run("大/大きい表.xlsx", "ExcelをMarkdownに変換"));
 await waitNotice(count + 1);
 const worst = await page.evaluate(() => { cancelAnimationFrame(window.raf); return Math.max(...window.frames); });
 assert.match((await notices()).at(-1), /変換しました/);
 assert.ok(worst < 1000, `画面の停止が長い: ${worst}ms`);
 step(`2万行の変換中のキャンセルと再実行（画面が止まった最長時間 ${Math.round(worst)}ms）`);
 
-await page.evaluate(() => window.run("業務/部品表.xlsx", "行をノートに変換"));
+await page.evaluate(() => window.run("業務/部品表.xlsx", "Excelの1行を1つのノートに変換"));
 await modal.getByRole("button", { name: /件のノートを作成/ }).waitFor({ timeout: 15000 });
 await shot("6_行をノートに変換");
 await modal.getByRole("button", { name: /件のノートを作成/ }).click();

@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { addr } from "./a1";
-import type { Anchor, ChartInfo, ImageData, ImagePlacement, Issue, ShapeInfo } from "./types";
+import type { Anchor, ChartInfo, ImageData, ImagePlacement, Issue, ShapeInfo, TablePart } from "./types";
+import { readTable } from "./tables";
 import { type XmlNode, child, findAll, parseXml } from "./xml";
 
 export interface SheetParts {
@@ -11,18 +12,11 @@ export interface SheetParts {
 	tables: TablePart[];
 }
 
-export interface TablePart {
-	name: string;
-	ref: string;
-	header: boolean;
-	totals: boolean;
-	columns: string[];
-}
-
 export interface PackageInfo {
 	sheets: Map<string, SheetParts>;
 	images: ImageData[];
 	theme: string[];
+	themeXml?: string;
 	issues: Issue[];
 }
 
@@ -86,6 +80,15 @@ export function inspectPackage(bytes: Uint8Array): PackageInfo {
 		info.theme = [colors[1], colors[0], colors[3], colors[2], ...colors.slice(4)];
 	}
 
+	if (theme) {
+		const src = decoder.decode(files["xl/theme/theme1.xml"]);
+		const parts = ["clrScheme", "fontScheme", "fmtScheme"].map((k) => new RegExp(`<a:${k}\\b[\\s\\S]*?</a:${k}>`).exec(src)?.[0]);
+		// ほかの部品（背景画像など）を参照するテーマは、そのままでは移せない
+		if (parts.every((p) => p !== undefined && !/\sr:\w+=/.test(p))) {
+			info.themeXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements>${parts.join("")}</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
+		}
+	}
+
 	const wbRels = rels("xl/workbook.xml");
 	const unsupported = new Set<string>();
 	for (const s of findAll(xml("xl/workbook.xml") ?? parseXml(""), "sheet")) {
@@ -100,12 +103,7 @@ export function inspectPackage(bytes: Uint8Array): PackageInfo {
 		for (const r of rels(rel.path).values()) {
 			if (r.type === "table") {
 				const t = child(xml(r.path) ?? undefined, "table");
-				if (t) {
-					sheet.tables.push({
-						name: t.attrs.displayName ?? t.attrs.name ?? "", ref: t.attrs.ref ?? "", header: t.attrs.headerRowCount !== "0", totals: Number(t.attrs.totalsRowCount ?? 0) > 0,
-						columns: (child(t, "tableColumns")?.children ?? []).map((c) => (c.attrs.name ?? "").replace(/_x000a_/gi, "\n")),
-					});
-				}
+				if (t) sheet.tables.push(readTable(t, decoder.decode(files[r.path])));
 			}
 			if (r.type !== "drawing") continue;
 			const drawing = child(xml(r.path) ?? undefined, "wsDr");

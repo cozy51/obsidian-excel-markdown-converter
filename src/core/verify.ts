@@ -73,6 +73,7 @@ function compareSheet(s: SheetModel, o: SheetModel, a: WorkbookModel, b: Workboo
 	}
 	if (s.extras.views?.some((v) => (v as { state?: string }).state === "frozen")) t.check("ウィンドウ枠の固定", o.extras.views?.some((v) => (v as { state?: string }).state === "frozen") === true, () => s.name);
 	if (s.extras.autoFilter) t.check("オートフィルター", s.extras.autoFilter === o.extras.autoFilter, () => s.name);
+	for (const x of s.extras.tables ?? []) t.check("テーブル", same(x, o.extras.tables?.find((y) => y.name === x.name)), () => `${s.name}!${x.ref} ${x.name}`);
 	for (const c of s.extras.conditional ?? []) t.check("条件付き書式", !!o.extras.conditional?.some((d) => d.ref === c.ref && d.rules.length === c.rules.length), () => `${s.name}!${c.ref}`);
 	for (const k of Object.keys(s.extras.validations ?? {})) t.check("入力規則", !!o.extras.validations?.[k], () => `${s.name}!${k}`);
 	for (const g of s.charts) t.check("グラフ", false, () => `${s.name}!${g.cell} ${g.type}`);

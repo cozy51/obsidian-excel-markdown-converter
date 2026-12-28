@@ -53,13 +53,13 @@ export function commonOptions(app: App, el: HTMLElement, s: PluginSettings, save
 	folder("imageFolder", "画像の保存場所", "Vault直下からの位置です。「./」で始めると、変換先のフォルダからの位置になります。", "attachments");
 	folder("metaFolder", "補助メタデータの保存場所", "指定方法は画像の保存場所と同じです。", "attachments/excel-meta");
 	folder("backupFolder", "バックアップの保存場所", "元ファイルをバックアップへ移動するときと、既存のExcelを上書きするときに使います。");
-	folder("reportFolder", "レポートの保存場所", "変換レポートをMarkdownで保存する場所です。");
+	folder("reportFolder", "レポートの保存場所", "変換レポートを保存するときに使います。");
 	choice(el, "変換後の元ファイル", "メニューで「変換」を選んだときの処理です。", ORIGINAL_LABELS, s.original, (v) => ((s.original = v), save()));
 	const { keep: _keep, ...replace } = ORIGINAL_LABELS;
-	choice(el, "置換するときの元ファイル", "メニューで「変換して元ファイルを置換」を選んだときの処理です。完全に削除する場合は、毎回確認します。", replace, s.replaceAction, (v) => ((s.replaceAction = v), save()));
+	choice(el, "置換するときの元ファイル", "メニューの「ExcelをMarkdownに変換し、元のExcelを…」を選んだときの処理です。メニューの文字もこの設定に合わせて変わります。完全に削除する場合は、毎回確認します。", replace, s.replaceAction, (v) => ((s.replaceAction = v), save()));
 	choice(el, "リンクの更新", "元ファイルを指すリンクを、変換先を指すように書き換えます。同名の別ファイルへのリンクは変更しません。", LINK_LABELS, s.links, (v) => ((s.links = v), save()));
 	choice(el, "同名のファイルがあるとき", "", CONFLICT_LABELS, s.conflict, (v) => ((s.conflict = v), save()));
 	toggle(el, "変換前に確認画面を表示する", "無効にすると、メニューを選んだ時点で設定どおりに変換します。", s.confirm, (v) => ((s.confirm = v), save()));
-	choice(el, "変換レポートの保存", "", REPORT_LABELS, s.report, (v) => ((s.report = v), save()));
+	choice(el, "変換レポートの自動保存", "保存しない場合も、変換後の通知の「詳細を表示」で結果を確認できます。", REPORT_LABELS, s.saveReport, (v) => ((s.saveReport = v), save()));
 	toggle(el, "変換後に通知を表示する", "無効にしても、エラーは通知します。", s.notify, (v) => ((s.notify = v), save()));
 }

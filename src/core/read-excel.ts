@@ -3,8 +3,8 @@ import * as XLSX from "@e965/xlsx";
 import { unzipSync, zipSync } from "fflate";
 import { addr, parseAddr, parseRect, rectRef } from "./a1";
 import { hasExternalRef, hasStructuredRef, refText } from "./formula";
-import { type PackageInfo, type TablePart, inspectPackage, resolveColors } from "./ooxml";
-import type { Cell, CellType, Issue, SheetExtras, SheetModel, StyleJson, TextRun, WorkbookModel } from "./types";
+import { type PackageInfo, inspectPackage, resolveColors } from "./ooxml";
+import type { Cell, CellType, Issue, SheetExtras, SheetModel, StyleJson, TablePart, TextRun, WorkbookModel } from "./types";
 import { dateToSerial, displayText, inferValue, isDateFormat } from "./values";
 
 export interface ReadResult {
@@ -103,7 +103,7 @@ async function readXlsx(bytes: Uint8Array, dateStyle: "iso" | "excel"): Promise<
 	const styles = new StyleTable(info.theme);
 	const tables = new Map<string, TablePart & { sheet: string }>();
 	for (const [sheet, parts] of info.sheets) for (const t of parts.tables) tables.set(t.name.toLowerCase(), { ...t, sheet });
-	const counts = { formulas: 0, linkedFormula: 0, external: 0, structured: 0, noResult: 0, tables: tables.size, protection: 0 };
+	const counts = { formulas: 0, linkedFormula: 0, external: 0, structured: 0, noResult: 0, protection: 0 };
 	const sheets = wb.worksheets.map((ws) => readSheet(ws, styles, tables, counts, dateStyle));
 	if (counts.external) issues.push({ level: "critical", message: `別のブックを参照する数式 ${counts.external} 件は、計算結果の値として変換しました。` });
 	if (counts.structured) issues.push({ level: "warn", message: `解釈できない構造化参照を含む数式 ${counts.structured} 件は、計算結果の値として変換しました。` });
@@ -113,7 +113,6 @@ async function readXlsx(bytes: Uint8Array, dateStyle: "iso" | "excel"): Promise<
 		for (const s of sheets) for (const cells of s.rows.values()) for (const x of cells.values()) if (x.f && x.v === null) Object.assign(x, { t: "s", v: "" });
 	}
 	if (counts.linkedFormula) issues.push({ level: "warn", message: `数式とハイパーリンクの両方を持つセル ${counts.linkedFormula} 件は、Excelへ戻すときに数式のみを復元します。` });
-	if (counts.tables) issues.push({ level: "warn", message: `Excelのテーブル機能 ${counts.tables} 件は通常のセル範囲になります（構造化参照はセル参照へ変換しました）。` });
 	if (counts.protection) issues.push({ level: "warn", message: "シートの保護設定は復元されません。" });
 
 	const names = ((wb.definedNames as unknown as { model?: { name: string; ranges: string[] }[] }).model ?? [])
@@ -126,18 +125,19 @@ async function readXlsx(bytes: Uint8Array, dateStyle: "iso" | "excel"): Promise<
 
 function attachParts(model: WorkbookModel, info: PackageInfo): void {
 	model.images = info.images;
+	if (info.themeXml) model.theme = info.themeXml;
 	for (const s of model.sheets) {
 		const p = info.sheets.get(s.name);
 		if (!p) continue;
 		s.images = p.images;
 		s.charts = p.charts;
 		s.shapes = p.shapes;
-		if (!s.extras.autoFilter && p.tables[0]) s.extras.autoFilter = p.tables[0].ref;
+		if (p.tables.length) s.extras.tables = p.tables;
 	}
 }
 
 /** テーブル名[列名] 形式の参照を通常のセル参照へ変換する。変換できなければ null。 */
-export function resolveStructured(f: string, tables: Map<string, TablePart & { sheet: string }>, sheet: string, row: number, col: number): string | null {
+export function resolveStructured(f: string, tables: Map<string, Pick<TablePart, "ref" | "header" | "totals" | "columns"> & { sheet: string }>, sheet: string, row: number, col: number): string | null {
 	if (!hasStructuredRef(f)) return f;
 	const isName = /[\w.\\\u0080-\uFFFF]/;
 	let out = "";
