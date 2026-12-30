@@ -61,6 +61,48 @@ export function tableCells(lines: string[], table: LineRange, only: LineRange = 
 	return out;
 }
 
+const LIST_ITEM = /^(\s*(?:[-*+]|\d+[.)])\s+)\S/;
+/** 行頭の空白の幅。タブは4の倍数の位置まで進める。 */
+function indentOf(text: string): number {
+	let n = 0;
+	for (const ch of text) {
+		if (ch === "\t") n += 4 - (n % 4);
+		else if (ch === " ") n++;
+		else break;
+	}
+	return n;
+}
+
+/** 字下げで表すコードブロックの行かどうか。リストの中では、項目の本文の位置からの字下げで判断する。 */
+function isIndentedCode(lines: string[], line: number, start: number): boolean {
+	const quoted = quotePrefix(lines[line]) !== "";
+	const inside = (i: number): boolean => i >= start && i < lines.length && (quotePrefix(lines[i]) !== "") === quoted;
+	const text = (i: number): string => unquote(lines[i]);
+	const blank = (i: number): boolean => text(i).trim() === "";
+	if (blank(line)) {
+		let up = line;
+		let down = line;
+		while (inside(up) && blank(up)) up--;
+		while (inside(down) && blank(down)) down++;
+		return inside(up) && inside(down) && isIndentedCode(lines, up, start) && isIndentedCode(lines, down, start);
+	}
+	// 字下げのコードは段落の途中からは始まらないため、ひと続きの行の先頭で判断する
+	const begins = (i: number): boolean => !inside(i - 1) || blank(i - 1) || /^\s{0,3}#{1,6}\s/.test(text(i - 1));
+	let top = line;
+	while (!begins(top)) top--;
+	const indent = indentOf(text(top));
+	if (indent < 4) return false;
+	let limit = indent;
+	for (let i = top - 1; inside(i) && limit > 0; i--) {
+		if (blank(i)) continue;
+		const item = LIST_ITEM.exec(text(i));
+		const content = item ? indentOf(item[1].replace(/[^\s]/g, " ")) : 0;
+		if (item && content <= limit) return indent - content >= 4;
+		if (begins(i)) limit = Math.min(limit, indentOf(text(i)));
+	}
+	return true;
+}
+
 /** 表に変換してはいけない場所（プロパティ、コードブロック、数式ブロック）かどうか。 */
 export function isLiteralBlock(lines: string[], line: number): boolean {
 	let start = 0;
@@ -87,7 +129,7 @@ export function isLiteralBlock(lines: string[], line: number): boolean {
 		const fence = /^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?=[^`]*$)|~{3,}|\$\$(?!.*\$\$))/.exec(text);
 		if (fence) open = { mark: fence[1], quoted };
 	}
-	return open !== null;
+	return open !== null || isIndentedCode(lines, line, start);
 }
 
 /** 文字列の中にMarkdownの表があるかどうか。 */

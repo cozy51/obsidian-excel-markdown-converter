@@ -172,6 +172,17 @@ describe("エディタへの挿入", () => {
 		["コードブロック", "```\n‸\n```", "literal"],
 		["リスト内のコードブロック", "- ```js\n  ‸\n  ```", "literal"],
 		["コールアウト内のコードブロック", "> ```\n> ‸\n> ```", "literal"],
+		["字下げのコード", "文\n\n    console.log(1)‸", "literal"],
+		["タブで字下げしたコード", "\tcode‸", "literal"],
+		["字下げのコードの間の空行", "    a\n‸\n    b", "literal"],
+		["見出しの直後の字下げのコード", "# 題\n    code‸", "literal"],
+		["コールアウト内の字下げのコード", "> 文\n>\n>     code‸", "literal"],
+		["リスト内の字下げのコード", "- 項目\n\n      code‸", "literal"],
+		["リストの後の段落に続く字下げのコード", "- 項目\n\n文\n\n    code‸", "literal"],
+		["リスト内の段落", "1. 項目\n\n    文‸", "ok"],
+		["入れ子のリスト", "- a\n    - b\n        - c‸", "ok"],
+		["段落の続きの字下げ", "文\n    続き‸", "ok"],
+		["字下げのコードの後の空行", "    code\n‸", "ok"],
 		["数式ブロック", "$$\n‸\n$$", "literal"],
 		["コードブロックの後", "```\nx\n```\n‸", "ok"],
 		["表の直前", "‸| a |\n|---|", "ok"],
@@ -208,6 +219,8 @@ describe("Excel用の表としてコピー", () => {
 		expect(selectedTables(editor("> [!n]\n>\n> | a |\n> |---|\n> | ‸1 |").ed)).toEqual([[["a"], ["1"]]]);
 		expect(selectedTables(editor("- x\n\n  | a |\n  |---|\n  | ‸1 |").ed)).toEqual([[["a"], ["1"]]]);
 		expect(selectedTables(editor("```\n| a |\n|---|\n| ‸1 |\n```").ed)).toEqual([]);
+		expect(selectedTables(editor("文\n\n    | a |\n    |---|\n    | ‸1 |").ed)).toEqual([]);
+		expect(selectedTables(editor("1. x\n\n    | a |\n    |---|\n    | ‸1 |").ed)).toEqual([[["a"], ["1"]]]);
 	});
 	it("エスケープ・改行・装飾・リンク・Power Tables形式を、表示される文字に戻す", () => {
 		expect(tablesToClipboard([all], true).text).toBe('品番\t説明\r\n001\t"a|b\n太字"\r\nx\t');
