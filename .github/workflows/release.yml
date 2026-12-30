@@ -1,25 +1,48 @@
 name: Release
+# main の manifest.json のバージョンがまだリリースされていなければ、タグとリリースを作る。
+# BRATとObsidianは、このリリースに添付したファイルから更新する。
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: 未リリースのバージョンか確認
+        id: check
+        run: |
+          version="$(node -p "require('./manifest.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" > /dev/null 2>&1; then
+            echo "$version はリリース済みです。"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.check.outputs.needed
         with:
           node-version: 22
           cache: npm
-      - name: タグと manifest.json のバージョンが同じか確認
-        run: test "$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - name: 検査とビルド
+        if: steps.check.outputs.needed
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
       - name: リリースを作成
+        if: steps.check.outputs.needed
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "変更内容は CHANGELOG.md を参照してください。" main.js manifest.json styles.css THIRD_PARTY_NOTICES.md
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" main.js manifest.json styles.css THIRD_PARTY_NOTICES.md
