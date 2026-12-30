@@ -22,12 +22,27 @@ ExcelとMarkdownを双方向に変換する、Obsidianのデスクトップ用�
 
 ## インストール
 
-1. [Releases](https://github.com/cozy51/obsidian-excel-markdown-converter/releases) から `main.js`、`manifest.json`、`styles.css` をダウンロードします。リリースがまだない場合は、このリポジトリにある同名のファイルを使えます。
+Obsidian 1.5.7以降のデスクトップ版が必要です。
+
+### BRATを使う（更新も受け取れます）
+
+1. コミュニティプラグインの [BRAT](https://github.com/TfTHacker/obsidian42-brat)（1.1.0以降）をインストールし、有効にします。BRAT自体に、より新しいObsidianが必要な場合があります。
+2. コマンドパレットで「BRAT: Plugins: Add a beta plugin for testing (with or without version)」を実行し、`cozy51/obsidian-excel-markdown-converter` を入力します。バージョンは最新版（Latest）を選びます。バージョンを固定すると更新されません。
+3. 設定の「コミュニティプラグイン」で「Excel Markdown Converter」を有効にします。
+
+新しい版は、コマンド「BRAT: Plugins: Check for updates to all beta plugins and UPDATE」で取り込めます。BRATの設定で、起動時の自動更新も選べます。
+
+手動で入れた人も、同じ手順でBRATに追加すれば更新を受け取れます。設定はそのまま残ります。
+
+### 手動で入れる
+
+1. [Releases](https://github.com/cozy51/obsidian-excel-markdown-converter/releases) から `main.js`、`manifest.json`、`styles.css` をダウンロードします。
 2. Vaultの `.obsidian/plugins/excel-markdown-converter/` フォルダを作り、3つのファイルを入れます。
 3. Obsidianを再起動し、設定の「コミュニティプラグイン」で「Excel Markdown Converter」を有効にします。
-4. 設定の「ファイルとリンク」で「すべてのファイル拡張子を認識」を有効にします。有効にしないと、Excelファイルがファイル一覧に表示されません。
 
-Obsidian 1.5.7以降のデスクトップ版が必要です。
+### インストール後の設定
+
+設定の「ファイルとリンク」で「すべてのファイル拡張子を認識」を有効にします。有効にしないと、Excelファイルがファイル一覧に表示されません。
 
 ## 使い方
 
@@ -153,7 +168,14 @@ npm ci
 | `npm run fixtures` | テスト用のExcelを作り直す |
 | `npm run notices` | 同梱ライブラリの著作権表示を作り直す |
 
-リリースするときは `npm version 1.0.1` のようにバージョンを上げ、`1.0.1` のタグをプッシュします（`v` は付けません。`.npmrc` で設定済みです）。GitHub Actionsがビルドしてリリースを作ります。
+### リリース
+
+BRATは、GitHubのリリースのバージョンが上がったときだけ更新します。利用者に届けたい変更では、次の2つも同じプルリクエストに含めます。
+
+1. `npm version 1.1.1 --no-git-tag-version` のようにバージョンを上げる（`manifest.json` と `versions.json` も更新されます）
+2. `CHANGELOG.md` に `## 1.1.1` の見出しと変更内容を書く
+
+`main` にマージすると、GitHub Actionsがビルドし、タグとリリースを作ります。タグを手動でプッシュする必要はありません。バージョンを上げていない場合は何もしません。
 
 ### 構成
 
