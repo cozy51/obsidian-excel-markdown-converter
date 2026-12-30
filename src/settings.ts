@@ -6,7 +6,24 @@ export type ConflictPolicy = "ask" | "overwrite" | "skip" | "rename";
 export type LinkPolicy = "replace" | "always" | "never";
 export type ReportPolicy = "never" | "issues" | "always";
 
+export interface ClipboardSettings {
+	enabled: boolean;
+	/** 通常の貼り付け（Ctrl+V）のときに表を変換する */
+	autoPaste: boolean;
+	header: boolean;
+	/** セル内改行を <br> で残す。無効なら空白にする */
+	keepLineBreaks: boolean;
+	keepEmptyCells: boolean;
+	keepEmptyRows: boolean;
+	alignColumns: boolean;
+	menu: boolean;
+	notify: boolean;
+	/** 数式・日付・数値への意図しない変換を防ぐ */
+	safeCopy: boolean;
+}
+
 export interface PluginSettings {
+	clipboard: ClipboardSettings;
 	excelToMd: ExcelToMdOptions;
 	mdToExcel: MdToExcelOptions;
 	/** 空欄は変換元と同じフォルダ */
@@ -29,7 +46,21 @@ export interface PluginSettings {
 	recursive: boolean;
 }
 
+export const DEFAULT_CLIPBOARD: ClipboardSettings = {
+	enabled: true,
+	autoPaste: true,
+	header: true,
+	keepLineBreaks: true,
+	keepEmptyCells: true,
+	keepEmptyRows: true,
+	alignColumns: false,
+	menu: true,
+	notify: false,
+	safeCopy: true,
+};
+
 export const DEFAULT_SETTINGS: PluginSettings = {
+	clipboard: DEFAULT_CLIPBOARD,
 	excelToMd: DEFAULT_E2M,
 	mdToExcel: DEFAULT_M2E,
 	outputFolder: "",
@@ -53,6 +84,7 @@ export function mergeSettings(saved: Partial<PluginSettings> | null | undefined)
 	return {
 		...DEFAULT_SETTINGS,
 		...rest,
+		clipboard: { ...DEFAULT_CLIPBOARD, ...saved?.clipboard },
 		excelToMd: { ...DEFAULT_E2M, ...saved?.excelToMd, sheets: null },
 		mdToExcel: { ...DEFAULT_M2E, ...saved?.mdToExcel, tables: null },
 	};

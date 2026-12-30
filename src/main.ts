@@ -1,5 +1,6 @@
-import { type Menu, Plugin, type TAbstractFile, TFile, TFolder } from "obsidian";
+import { type Menu, Platform, Plugin, type TAbstractFile, TFile, TFolder } from "obsidian";
 import workerSource from "worker:engine";
+import { ClipboardFeature } from "./clipboard/feature";
 import { type OriginalAction, type PluginSettings, REPLACE_LABELS, mergeSettings } from "./settings";
 import { BatchModal, type BatchKind, collect } from "./ui/batch-modal";
 import { PickModal, ProgressModal, confirmDelete, interaction, notice } from "./ui/common";
@@ -25,6 +26,9 @@ export default class ExcelMarkdownPlugin extends Plugin {
 		this.engine = new WorkerEngine(workerSource);
 		this.converter = new Converter(this.app, this.engine);
 		this.addSettingTab(new SettingsTab(this.app, this));
+		new ClipboardFeature(this).register();
+		// ファイル変換はデスクトップ版だけで提供する
+		if (Platform.isMobile) return;
 		this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.fileMenu(menu, file)));
 		this.registerEvent(this.app.workspace.on("files-menu", (menu, files) => this.filesMenu(menu, files)));
 		this.addCommands();

@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import { fromPowerTables, hasExternalRef, mapFormula, toPowerTables } from "../src/core/formula";
 import { escapeCell, escapeParagraph, parseInline } from "../src/core/inline";
 import { alignTables } from "../src/core/align";
-import { parseMarkdown, splitRow } from "../src/core/md-parse";
+import { parseMarkdown } from "../src/core/md-parse";
+import { splitRow } from "../src/core/table-scan";
 import { resolveStructured } from "../src/core/read-excel";
 import { SheetNamer } from "../src/core/sheet-name";
-import { hash, inferValue, isoDate } from "../src/core/values";
+import { inferValue } from "../src/core/infer";
+import { hash, isoDate } from "../src/core/values";
 
 describe("エスケープ", () => {
 	const alphabet = ["|", "\\", "*", "_", "`", "[", "]", "(", ")", "<", ">", "b", "br", "/", "&amp;", "&", "#", "$", "%", "%%", "=", "==", "~~", "^", "!", "\n", " ", "あ", "「", "」", "1", ".", "-", "+", ":", '"', "'", "http://a.b/c_d", "![[x.png]]", "[[a|b]]"];

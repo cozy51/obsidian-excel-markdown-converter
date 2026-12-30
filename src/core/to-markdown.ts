@@ -1,7 +1,8 @@
 import { addr } from "./a1";
 import { type Block, type TableBlock, computeBlocks } from "./blocks";
 import { toPowerTables } from "./formula";
-import { type PtbCell, buildPtb, encodeUrl, escapeCell, escapeChars, escapeInline, escapeParagraph } from "./inline";
+import { type PtbCell, buildPtb, escapeCell, escapeChars, escapeInline, escapeParagraph } from "./inline";
+import { alignMark, linkMarkup, normalize, tableLines } from "./md-table";
 import type { BlockMeta, Metadata, SheetMeta } from "./metadata";
 import type { Cell, ConversionStats, ExcelToMdOptions, Issue, SheetModel, StyleJson, WorkbookModel } from "./types";
 import { META_TOKEN, imageToken } from "./tokens";
@@ -159,23 +160,9 @@ function sheetToMarkdown(
 	return { lines, blocks };
 }
 
-export function normalize(s: string): string {
-	return s.replace(/\r\n?/g, "\n").replace(/^[ \t]+|[ \t]+$/g, "");
-}
-
 /** セルの表示文字列。数式の結果を保持しない設定では数式そのものを表示する。 */
 export function cellText(cell: Cell, opts: Pick<ExcelToMdOptions, "keepResults">): string {
 	return cell.f && (!opts.keepResults || cell.v === null) ? "=" + cell.f : cell.text;
-}
-
-/** Markdownに出力するリンク先。ブック内リンクは見出しへのリンクにする。 */
-export function linkUrl(link: string): string {
-	const internal = /^#?(?:'((?:[^']|'')+)'|([^!']+))!\$?[A-Za-z]+\$?\d+/.exec(link);
-	return internal && !/^[a-z]+:/i.test(link) ? "#" + encodeUrl((internal[1] ?? internal[2]).replace(/''/g, "'")) : encodeUrl(link);
-}
-
-function linkMarkup(text: string, link: string): string {
-	return `[${text.replace(/\]/g, "\\]") || escapeCell(link)}](${linkUrl(link)})`;
 }
 
 function argbHex(c: { argb?: string } | undefined): string | null {
@@ -308,8 +295,7 @@ function tableToMarkdown(sheet: SheetModel, b: TableBlock, styles: StyleJson[], 
 			filled++;
 			if (x.t === "n") num++;
 		}
-		return filled > 0 && num * 2 > filled ? "---:" : "---";
+		return alignMark(num, filled);
 	});
-	const line = (cells: string[]): string => `| ${cells.join(" | ")} |`;
-	return { lines: [line(rows[0]), `|${align.join("|")}|`, ...rows.slice(1).map(line)], meta };
+	return { lines: tableLines(rows, align), meta };
 }

@@ -5,7 +5,9 @@ import { addr, parseAddr, parseRect, rectRef } from "./a1";
 import { hasExternalRef, hasStructuredRef, refText } from "./formula";
 import { type PackageInfo, inspectPackage, resolveColors } from "./ooxml";
 import type { Cell, CellType, Issue, SheetExtras, SheetModel, StyleJson, TablePart, TextRun, WorkbookModel } from "./types";
-import { dateToSerial, displayText, inferValue, isDateFormat } from "./values";
+import { parseCsv } from "./delimited";
+import { inferValue } from "./infer";
+import { dateToSerial, displayText, isDateFormat } from "./values";
 
 export interface ReadResult {
 	model: WorkbookModel;
@@ -446,48 +448,6 @@ export function decodeText(bytes: Uint8Array): { text: string; encoding: string 
 	} catch {
 		return { text: new TextDecoder("shift_jis").decode(bytes), encoding: "Shift_JIS" };
 	}
-}
-
-export function parseCsv(text: string): string[][] {
-	const first = text.split(/\r?\n/, 1)[0];
-	const count = (d: string): number => first.split(d).length;
-	const delim = [",", "\t", ";"].reduce((a, b) => (count(b) > count(a) ? b : a));
-	const rows: string[][] = [];
-	let row: string[] = [];
-	let cur = "";
-	let quoted = false;
-	let any = false;
-	for (let i = 0; i < text.length; i++) {
-		const ch = text[i];
-		if (quoted) {
-			if (ch !== '"') cur += ch;
-			else if (text[i + 1] === '"') {
-				cur += '"';
-				i++;
-			} else quoted = false;
-			continue;
-		}
-		if (ch === '"' && cur === "") {
-			quoted = true;
-			any = true;
-		} else if (ch === delim) {
-			row.push(cur);
-			cur = "";
-			any = true;
-		} else if (ch === "\n" || ch === "\r") {
-			if (ch === "\r" && text[i + 1] === "\n") i++;
-			row.push(cur);
-			rows.push(row);
-			row = [];
-			cur = "";
-			any = false;
-		} else {
-			cur += ch;
-			any = true;
-		}
-	}
-	if (any || cur) rows.push([...row, cur]);
-	return rows;
 }
 
 function readCsv(bytes: Uint8Array, baseName: string): ReadResult {

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-excel-markdown-converter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "ExcelとMarkdownを双方向に変換するObsidianプラグイン",
   "private": true,
   "type": "module",
@@ -18,10 +18,15 @@
     "version": "node scripts/version-bump.mjs && git add manifest.json versions.json"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.6.0",
+    "jsdom": "^31.3.0",
     "obsidian": "^1.16.0",
     "typescript": "5.9",
     "typescript-eslint": "^8.77.0",
