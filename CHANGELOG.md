@@ -1,5 +1,15 @@
 # 変更履歴
 
+## 1.2.0
+
+- クリップボード変換を追加する。[Excel to Markdown Table](https://github.com/ganesshkumar/obsidian-excel-to-markdown-table) の機能を統合したため、別にインストールする必要はない
+  - Excel、Google スプレッドシート、Numbers、LibreOffice Calcでコピーした表を、Ctrl+V、右クリックメニュー、コマンド「Markdown表として貼り付け」でMarkdownの表にする
+  - Markdownの表を、右クリックメニューとコマンド「Excel用の表としてコピー」で、Excelなどに貼り付けられる形式にする
+  - Excelへのコピーでは、文字が数式として実行されることと、先頭のゼロが消えることを防ぐ（設定で無効にできる）
+- 設定画面に「クリップボード変換」を追加する。以前の設定はそのまま使える
+- モバイル版にもインストールできるようにする。モバイル版で使えるのはクリップボード変換だけ
+- Excel to Markdown Tableを有効にしたままの場合は、表が二重に貼り付けられないように、このプラグインの自動変換を休止する
+
 ## 1.1.0
 
 - [BRAT](https://github.com/TfTHacker/obsidian42-brat) からのインストールと更新に対応する

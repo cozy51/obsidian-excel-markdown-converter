@@ -7,9 +7,11 @@ import { settleTables } from "./tables";
 import type { MdBlock, MdDoc, MdTable, MdText } from "./md-parse";
 import type { BlockMeta, Metadata, SheetMeta } from "./metadata";
 import { SheetNamer } from "./sheet-name";
-import { cellColors, linkUrl, normalize } from "./to-markdown";
+import { linkUrl, normalize } from "./md-table";
+import { cellColors } from "./to-markdown";
 import type { Cell, ConversionStats, ImageData, ImagePlacement, Issue, MdToExcelOptions, Rect, SheetModel, StyleJson, TablePart, WorkbookModel } from "./types";
-import { displayText, hash, inferValue } from "./values";
+import { inferValue } from "./infer";
+import { displayText, hash } from "./values";
 
 const BLANK = hash("");
 

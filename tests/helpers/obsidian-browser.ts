@@ -28,7 +28,7 @@ Object.assign(Node.prototype, {
 	setText(this: Node, t: string) { this.textContent = t; },
 	addClass(this: Element, c: string) { this.classList.add(c); },
 });
-Object.assign(window, { createFragment: (fn: (f: DocumentFragment) => void) => { const f = document.createDocumentFragment(); fn(f); return f; } });
+Object.assign(window, { activeDocument: document, createFragment: (fn: (f: DocumentFragment) => void) => { const f = document.createDocumentFragment(); fn(f); return f; } });
 
 export class Notice {
 	constructor(m: string | DocumentFragment) {
@@ -137,7 +137,7 @@ export class App extends BaseApp {
 	};
 }
 export class Plugin {
-	commands: { id: string; name: string; callback?: () => void; checkCallback?: (c: boolean) => boolean }[] = [];
+	commands: { id: string; name: string; callback?: () => void; checkCallback?: (c: boolean) => boolean; editorCheckCallback?: (c: boolean, e: unknown) => boolean }[] = [];
 	tab: { display(): void; containerEl: HTMLElement } | null = null;
 	data: unknown = null;
 	constructor(public app: App) {}

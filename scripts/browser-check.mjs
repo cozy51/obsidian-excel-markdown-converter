@@ -14,7 +14,7 @@ const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
 const bundle = await esbuild.build({
-	stdin: { contents: 'export * as obsidian from "./tests/helpers/obsidian-browser"; export * as fixtures from "./tests/helpers/fixtures"; export { readExcel } from "./src/core/read-excel";', resolveDir: process.cwd(), loader: "ts" },
+	stdin: { contents: 'export * as obsidian from "./tests/helpers/obsidian-browser"; export * as fixtures from "./tests/helpers/fixtures"; export { EXCEL } from "./tests/helpers/clipboard-fixtures"; export { CmEditor } from "./tests/helpers/cm-editor"; export { Decoration, EditorView, WidgetType } from "@codemirror/view"; export { readExcel } from "./src/core/read-excel";', resolveDir: process.cwd(), loader: "ts" },
 	bundle: true, write: false, format: "iife", globalName: "T", platform: "browser", define: { global: "window" }, logLevel: "error",
 });
 const browser = await chromium.launch();
@@ -30,6 +30,11 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 const requests = [];
 page.on("request", (r) => /^https?:/.test(r.url()) && requests.push(r.url()));
 
+// クリップボードを使えるように、通信をせずに localhost のページとして開く
+await page.route("http://localhost/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost" });
+await page.goto("http://localhost/");
+requests.length = 0;
 await page.setContent(`<meta charset="utf-8"><style>
 :root{--size-2-1:2px;--size-2-2:4px;--size-4-1:4px;--size-4-2:8px;--size-4-3:12px;--radius-s:4px;--background-modifier-border:#ccc;--background-modifier-hover:#eee;--text-error:#c22;--text-warning:#a60;--text-muted:#666}
 body{font:15px sans-serif}.modal{width:640px;margin:16px auto;padding:16px;border:1px solid #ccc}.modal-title{font-size:1.3em}
@@ -165,6 +170,70 @@ await page.getByRole("button", { name: "初期値に戻す" }).click();
 await button("初期値に戻す").click();
 await page.waitForFunction(() => plugin.settings.confirm === true);
 step("設定画面と初期化");
+
+/* ---------- クリップボード変換 ---------- */
+await page.evaluate(() => {
+	plugin.tab.containerEl.remove();
+	document.querySelectorAll(".notice").forEach((n) => n.remove());
+	// Obsidianと同じく、貼り付けをプラグインに知らせ、処理されなければ標準の貼り付けをする
+	window.edit = (text, extra = []) => {
+		window.ed?.cm.destroy();
+		window.ed = new T.CmEditor(text, [T.EditorView.domEventHandlers({ paste: (e) => (app.handlers.get("editor-paste")(e, window.ed), e.defaultPrevented) }), extra]);
+		window.ed.cm.focus();
+	};
+	window.command = (id) => plugin.commands.find((c) => c.id === id).editorCheckCallback(false, window.ed);
+	window.setClip = (html, text) => navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), ...(html ? { "text/html": new Blob([html], { type: "text/html" }) } : {}) })]);
+	window.pasted = null;
+	document.addEventListener("paste", (e) => (window.pasted = { html: e.clipboardData.getData("text/html"), text: e.clipboardData.getData("text/plain") }), true);
+});
+const value = () => page.evaluate(() => window.ed.getValue());
+const expected = "| 品番 | 名称 | 数量 | 日付 |\n|---|---|---:|---|\n| 001 | 六角ボルト\\|M6<br>長さ  20 とワッシャー | 1,200 | 2026/12/30 |\n| A-2 |  | -5 |  |\n";
+await page.evaluate(async () => { window.edit("‸"); await window.setClip(T.EXCEL.html, T.EXCEL.text); });
+await page.keyboard.press("Control+v");
+assert.equal(await value(), expected);
+await page.evaluate(() => window.ed.undo());
+assert.equal(await value(), "");
+await page.keyboard.press("Control+Shift+v");
+assert.match(await value(), /^品番\t名称/, "書式なしの貼り付けは変換しない");
+await page.evaluate(() => { window.edit("‸"); window.command("paste-as-markdown-table"); });
+await page.waitForFunction(() => window.ed.getValue() !== "");
+assert.equal(await value(), expected);
+step("Ctrl+Vの自動変換、書式なしの貼り付け、コマンドでの貼り付け");
+
+await page.evaluate(() => { window.edit("| 値 |\n|---|\n| ‸001 |\n| =1+1 |\n| a<br>b |"); window.command("copy-table-for-excel"); });
+await page.evaluate(() => { window.edit("‸"); plugin.settings.clipboard.autoPaste = false; });
+await page.keyboard.press("Control+v");
+const copied = await page.evaluate(() => window.pasted);
+assert.equal(copied.text.replace(/\r/g, ""), `値\n001\n'=1+1\n"a\nb"`);
+assert.equal((copied.html.match(/mso-number-format:'\\@'/g) ?? []).length, 2, "Excelの文字列指定が、クリップボードに残る");
+assert.equal(await value(), copied.text.replace(/\r/g, ""), "自動変換が無効なら、標準の貼り付けになる");
+await page.evaluate(() => (plugin.settings.clipboard.autoPaste = true));
+step("Excel用のコピー（TSVと、文字列指定付きのHTML）と、自動変換が無効のときの貼り付け");
+
+await page.evaluate(() => {
+	class Table extends T.WidgetType {
+		toDOM() { const d = document.createElement("div"); d.className = "cm-table-widget"; const c = document.createElement("div"); c.tabIndex = 0; c.textContent = "セル"; d.append(c); return d; }
+		ignoreEvent() { return true; }
+	}
+	const doc = "前\n\n| a |\n|---|\n| 1 |\n\n後";
+	window.edit("‸" + doc, T.EditorView.decorations.of(T.Decoration.set([T.Decoration.replace({ widget: new Table(), block: true }).range(3, 18)])));
+	document.querySelector(".cm-table-widget div").focus();
+	window.command("copy-table-for-excel");
+});
+assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, ""), "a\n1");
+step("ライブプレビューの表のセルを編集中のコピー");
+
+const mobile = await page.evaluate(async (src) => {
+	T.obsidian.Platform.isMobile = true;
+	const module = { exports: {} };
+	new Function("module", "exports", "require", src)(module, module.exports, () => T.obsidian);
+	const p = new module.exports.default(new T.obsidian.App());
+	await p.onload();
+	p.tab.display();
+	return { commands: p.commands.map((c) => c.id), headings: [...p.tab.containerEl.querySelectorAll(".setting-item-heading")].map((h) => h.innerText || h.textContent), menu: p.app.handlers.has("file-menu") };
+}, readFileSync("main.js", "utf8"));
+assert.deepEqual(mobile, { commands: ["paste-as-markdown-table", "copy-table-for-excel"], headings: ["クリップボード変換"], menu: false });
+step("モバイル版では、クリップボード変換だけを使える");
 
 assert.deepEqual(errors, []);
 assert.deepEqual(requests, [], "外部との通信がない");

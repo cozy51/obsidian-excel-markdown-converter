@@ -17,6 +17,7 @@ export class TFolder extends TAbstractFile {
 	}
 }
 
+export const Platform = { isMobile: false };
 export const normalizePath = (p: string): string => p.replace(/[\\/]+/g, "/").replace(/^\/+|\/+$/g, "").normalize("NFC") || "/";
 export const getLinkpath = (l: string): string => l.split("#")[0].trim();
 

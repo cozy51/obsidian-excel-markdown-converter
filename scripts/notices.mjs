@@ -16,4 +16,9 @@ for (const n of [...names].sort()) {
 	out.push("", `## ${n} ${pkg.version}`, "", `ライセンス: ${typeof pkg.license === "string" ? pkg.license : (pkg.license?.type ?? "不明")}`);
 	if (file) out.push("", "```text", readFileSync(`${dir}/${file}`, "utf8").replace(/\r/g, "").trim(), "```");
 }
+out.push(
+	"", "## Excel to Markdown Table 0.4.0（機能の統合元）", "",
+	"クリップボード変換は、https://github.com/ganesshkumar/obsidian-excel-to-markdown-table の機能を統合したものです。", "",
+	"ライセンス: MIT", "", "```text", readFileSync("licenses/obsidian-excel-to-markdown-table.txt", "utf8").replace(/\r/g, "").trim(), "```",
+);
 writeFileSync("THIRD_PARTY_NOTICES.md", out.join("\n") + "\n");

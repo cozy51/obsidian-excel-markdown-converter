@@ -2,6 +2,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { parseInline } from "./inline";
+import { splitRow } from "./table-scan";
 
 export interface MdTable {
 	kind: "table";
@@ -44,24 +45,6 @@ export interface MdDoc {
 export function splitFrontmatter(src: string): { frontmatter: string | null; body: string } {
 	const m = /^---[ \t]*\r?\n([\s\S]*?)(?:\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(src);
 	return m ? { frontmatter: m[1], body: src.slice(m[0].length) } : { frontmatter: null, body: src };
-}
-
-/** 表の1行を、GFMの規則（\| は区切りではない）に従ってセルへ分割する。 */
-export function splitRow(line: string): string[] {
-	const cells: string[] = [];
-	let cur = "";
-	for (let i = 0; i < line.length; i++) {
-		if (line[i] === "\\" && i + 1 < line.length) {
-			cur += line[i] + line[++i];
-		} else if (line[i] === "|") {
-			cells.push(cur);
-			cur = "";
-		} else cur += line[i];
-	}
-	cells.push(cur);
-	if (cells[0].trim() === "") cells.shift();
-	if (cells.length > 1 && cells[cells.length - 1].trim() === "") cells.pop();
-	return cells.map((c) => c.replace(/^[ \t]+|[ \t]+$/g, ""));
 }
 
 /**

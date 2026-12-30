@@ -26,7 +26,7 @@ export function excelToMdOptions(el: HTMLElement, s: PluginSettings, save: Save,
 	flag("embedColors", "セルの色を含める", "情報保持を優先する方式で、背景色と文字色を表に含めます。");
 	flag("keepComments", "コメントを出力する", "セルのコメントを、表の後に一覧で出力します。");
 	flag("addProperties", "変換元の情報をプロパティに追加する", "変換元のファイル名と補助メタデータへのリンクを追加します。Excelへ戻すときの復元に使います。");
-	choice(el, "結合セルの表示", "Markdownの表には結合がないため、表示方法を選びます。結合の範囲は補助メタデータに保存します。", { topleft: "左上のセルだけに値を表示する", repeat: "結合した範囲のすべてに値を表示する" }, o.mergedCells, (v) => ((o.mergedCells = v), save()));
+	choice(el, "結合セルの表示", "Markdownの表には結合がないため、表示方法を選びます。結合の範囲は補助メタデータに保存します。クリップボードからの貼り付けにも使います。", { topleft: "左上のセルだけに値を表示する", repeat: "結合した範囲のすべてに値を表示する" }, o.mergedCells, (v) => ((o.mergedCells = v), save()));
 	choice(el, "日付の表示", "", { iso: "2026-12-27 の形式にそろえる", excel: "Excelの表示形式に合わせる" }, o.dateStyle, (v) => ((o.dateStyle = v), save()));
 	choice(el, "画像リンクの形式", "", { wiki: "Obsidian形式 ![[画像.png]]", markdown: "標準Markdown形式 ![](画像.png)" }, s.imageLink, (v) => ((s.imageLink = v), save()));
 }
@@ -45,6 +45,21 @@ export function mdToExcelOptions(el: HTMLElement, s: PluginSettings, save: Save,
 	flag("borders", "罫線を付ける", "表のセルに細い罫線を付けます。");
 	flag("freezeHeader", "見出し行を固定する", "表が先頭にあるシートで、スクロールしても見出し行を表示します。");
 	flag("autoFilter", "オートフィルターを付ける", "表が1つだけのシートに、絞り込みのボタンを付けます。");
+}
+
+export function clipboardOptions(el: HTMLElement, s: PluginSettings, save: Save): void {
+	const o = s.clipboard;
+	const flag = (key: keyof typeof o, name: string, desc: string): void => void toggle(el, name, desc, o[key], (v) => ((o[key] = v), save()));
+	flag("enabled", "クリップボード変換機能", "Excelなどでコピーした表をMarkdownの表として貼り付け、Markdownの表をExcel用にコピーします。無効にすると、自動変換・メニュー・コマンドがすべて使えなくなります。");
+	flag("autoPaste", "貼り付け時の自動変換", "Ctrl+V（Command+V）で、Excelなどの2列以上の表をMarkdownの表に変換します。無効にしても、メニューとコマンドの「Markdown表として貼り付け」は使えます。");
+	flag("header", "1行目をヘッダーとして使用", "無効にすると、空の見出し行を付け、1行目からをデータにします。");
+	flag("keepLineBreaks", "セル内改行の保持", "セルの中の改行を <br> で残します。無効にすると空白に置き換えます。");
+	flag("keepEmptyCells", "空白セルの保持", "無効にすると、すべてのセルが空白の列を取り除きます。");
+	flag("keepEmptyRows", "空白行の保持", "無効にすると、すべてのセルが空白の行を取り除きます。");
+	flag("alignColumns", "Markdown表の列幅整形", "空白を補い、ソースモードで列がそろって見えるようにします。全角文字は2文字分として数えます。");
+	flag("menu", "右クリックメニューの表示", "エディタの右クリックメニューに「Markdown表として貼り付け」と「Excel用の表としてコピー」を表示します。");
+	flag("notify", "変換完了通知", "無効にしても、変換できなかった理由は通知します。");
+	flag("safeCopy", "Excelへの安全な文字列コピー", "Excel用にコピーするとき、「=」などで始まる文字が数式として実行されることと、「001」や「1-2」が数値や日付に変わることを防ぎます。");
 }
 
 export function commonOptions(app: App, el: HTMLElement, s: PluginSettings, save: Save): void {

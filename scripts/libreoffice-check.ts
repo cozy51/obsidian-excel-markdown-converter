@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tablesToClipboard } from "../src/clipboard/to-excel";
 import { readExcel } from "../src/core/read-excel";
 import type { WorkbookModel } from "../src/core/types";
 import { back, toMd } from "../tests/helpers/convert";
@@ -26,6 +27,13 @@ try {
 		assert.deepEqual(values(await read(join(dir, "out", `${name}.xlsx`))), values(await read(join(dir, `${name}.xlsx`))), name);
 		console.log(`確認: ${name}.xlsx をLibreOfficeで開いて再保存しても、値・数式の有無・結合・画像数が一致`);
 	}
+	writeFileSync(join(dir, "clip.html"), tablesToClipboard([[["式", "番号", "数"], ["=1+1", "001", "12"], ["+SUM(1,2)", "1-2", "-5"]]], true).html);
+	execFileSync("soffice", [`-env:UserInstallation=file://${dir}/profile`, "--headless", "--infilter=calc_HTML_WebQuery", "--convert-to", "xlsx", "--outdir", join(dir, "out"), join(dir, "clip.html")], { stdio: "pipe", timeout: 90000 });
+	const clip = (await readExcel(new Uint8Array(readFileSync(join(dir, "out", "clip.xlsx"))), "xlsx", "clip")).model.sheets[0];
+	const cells = [...clip.rows.values()].flatMap((r) => [...r.values()]);
+	assert.deepEqual(cells.map((c) => c.v), ["式", "番号", "数", "'=1+1", "001", 12, "'+SUM(1,2)", "1-2", -5]);
+	assert.ok(cells.every((c) => !c.f));
+	console.log("確認: Excel用にコピーしたHTMLをLibreOfficeで読んでも、数式が実行されず、先頭のゼロが残る");
 } finally {
 	rmSync(dir, { recursive: true, force: true });
 }

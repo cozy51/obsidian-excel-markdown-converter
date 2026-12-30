@@ -148,7 +148,7 @@ const PT_SAFE = new Set(
 		"IF IFS IFERROR AND OR NOT SUMIF COUNTIF AVERAGEIF SUMIFS COUNTIFS AVERAGEIFS XLOOKUP VLOOKUP MATCH INDEX").split(" ")
 );
 const XLFN = /\b_xlfn\.(?:_xlws\.)?/g;
-const NEW_FUNCS = /(?<![\w.])(XLOOKUP|IFS|SWITCH|CONCAT)(?=\s*\()/gi;
+const NEW_FUNCS = /(^|[^\w.])(XLOOKUP|IFS|SWITCH|CONCAT)(?=\s*\()/gi;
 
 export interface TableCoords {
 	sheet: string;
@@ -210,8 +210,8 @@ export function fromPowerTables(src: string, rows: number[], cols: number[], sel
 		.replace(/^=/, "")
 		.replace(/\\\|/g, "|")
 		.replace(/'([^']*)'/g, '"$1"')
-		.replace(/(?<![\w.])AVG(?=\s*\()/gi, "AVERAGE");
-	if (/(?<![\w.])SPARKLINE\s*\(/i.test(text) || text.includes("#REF!")) return null;
+		.replace(/(^|[^\w.])AVG(?=\s*\()/gi, "$1AVERAGE");
+	if (/(?:^|[^\w.])SPARKLINE\s*\(/i.test(text) || text.includes("#REF!")) return null;
 	let ok = true;
 	const mapped = mapFormula(text, (r) => {
 		const r1 = r.kind === "cols" ? rows[0] : rows[r.r1 - 1];
@@ -226,5 +226,5 @@ export function fromPowerTables(src: string, rows: number[], cols: number[], sel
 		if (self[0] >= Math.min(r1, r2) && self[0] <= Math.max(r1, r2) && self[1] >= Math.min(c1, c2) && self[1] <= Math.max(c1, c2)) ok = false;
 		return n;
 	});
-	return ok ? mapped.replace(NEW_FUNCS, (f: string) => "_xlfn." + f.toUpperCase()) : null;
+	return ok ? mapped.replace(NEW_FUNCS, (_, before: string, f: string) => `${before}_xlfn.${f.toUpperCase()}`) : null;
 }
